@@ -1,14 +1,17 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   StyleSheet,
   View,
   Text,
   TouchableOpacity,
+  ScrollView,
   Vibration,
   BackHandler,
+  Animated,
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
@@ -30,6 +33,19 @@ import { RootStackParamList } from '../types/navigation';
 type TrainingRouteProp = RouteProp<RootStackParamList, 'Training'>;
 type TrainingNavProp = StackNavigationProp<RootStackParamList, 'Training'>;
 
+function formatCompactDuration(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  if (hours > 0) {
+    return `${hours}:${mins.toString().padStart(2, '0')}:${secs
+      .toString()
+      .padStart(2, '0')}`;
+  }
+  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+}
+
 const TrainingScreen: React.FC = () => {
   useKeepAwake();
 
@@ -50,6 +66,17 @@ const TrainingScreen: React.FC = () => {
   } = route.params || {};
 
   const [showAlert, setShowAlert] = useState(false);
+
+  const badgeScale = useRef(new Animated.Value(0.75)).current;
+  const contentOpacity = useRef(new Animated.Value(0)).current;
+
+  // Stop any playing audio when leaving the screen
+  useEffect(() => {
+    soundManager.init();
+    return () => {
+      soundManager.stopAll();
+    };
+  }, []);
 
   const handlePhaseChange = useCallback(
     (nextPhase: TimerPhase) => {
@@ -108,9 +135,38 @@ const TrainingScreen: React.FC = () => {
     onComplete: handleComplete,
   });
 
+  // Celebratory entrance animation on Workout Complete
+  useEffect(() => {
+    if (isCompleted) {
+      badgeScale.setValue(0.72);
+      contentOpacity.setValue(0);
+      Animated.parallel([
+        Animated.spring(badgeScale, {
+          toValue: 1,
+          tension: 55,
+          friction: 7,
+          useNativeDriver: true,
+        }),
+        Animated.timing(contentOpacity, {
+          toValue: 1,
+          duration: 280,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [isCompleted, badgeScale, contentOpacity]);
+
   const timerScale = useTimerAnimation(isRunning, timeLeft, `${phase}-${currentRound}`);
 
+  const handleTogglePauseResume = useCallback(() => {
+    if (isRunning) {
+      soundManager.stopAll();
+    }
+    toggleRunning();
+  }, [isRunning, toggleRunning]);
+
   const handleStopPress = useCallback(() => {
+    soundManager.stopAll();
     if (isCompleted) {
       navigation.goBack();
       return;
@@ -138,12 +194,18 @@ const TrainingScreen: React.FC = () => {
   }, [handleStopPress, isCompleted, showAlert]);
 
   const handleQuitConfirmed = () => {
+    soundManager.stopAll();
     setShowAlert(false);
     navigation.goBack();
   };
 
   const handleContinueWorkout = () => {
     setShowAlert(false);
+  };
+
+  const handleRestart = () => {
+    soundManager.stopAll();
+    restart();
   };
 
   const getPhaseColors = (): { bg: string; fg: string } => {
@@ -170,6 +232,10 @@ const TrainingScreen: React.FC = () => {
   const chipColors = getPhaseColors();
   const phaseLabel = getPhaseLabel();
 
+  const totalFightSeconds = totalRounds * roundTime;
+  const totalWorkoutSeconds =
+    warmupTime + totalFightSeconds + Math.max(0, totalRounds - 1) * restTime;
+
   if (isCompleted) {
     return (
       <SafeAreaView
@@ -182,42 +248,144 @@ const TrainingScreen: React.FC = () => {
           colors={colors}
         />
 
-        <View style={styles.completedContainer}>
-          <PhaseChip
-            phase="completed"
-            label={t.workoutComplete}
-            backgroundColor={chipColors.bg}
-            textColor={chipColors.fg}
-          />
-
-          <Text style={[styles.completedSummary, { color: colors.textSecondary }]}>
-            {totalRounds} {t.roundsCompleted}
-          </Text>
-
-          <View style={styles.completedActions}>
-            <TouchableOpacity
-              style={[styles.completedPrimaryBtn, { backgroundColor: colors.primary }]}
-              onPress={restart}
-              activeOpacity={0.85}
-            >
-              <MaterialIcons name="replay" size={22} color="#FFFFFF" />
-              <Text style={styles.completedPrimaryText}>{t.trainAgain}</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
+        <ScrollView
+          contentContainerStyle={styles.completedScrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          <Animated.View
+            style={[
+              styles.completedInner,
+              { opacity: contentOpacity },
+            ]}
+          >
+            {/* Concentric Trophy Hero Badge (mirrors Figma circular play ring) */}
+            <Animated.View
               style={[
-                styles.completedSecondaryBtn,
-                { backgroundColor: colors.surfaceVariant },
+                styles.trophyOuterRing,
+                {
+                  borderColor: colors.restBg,
+                  backgroundColor: colors.background,
+                  transform: [{ scale: badgeScale }],
+                },
               ]}
-              onPress={() => navigation.goBack()}
-              activeOpacity={0.8}
             >
-              <Text style={[styles.completedSecondaryText, { color: colors.active }]}>
-                {t.done}
+              <View
+                style={[
+                  styles.trophyInnerCircle,
+                  { backgroundColor: colors.restBg },
+                ]}
+              >
+                <MaterialIcons name="emoji-events" size={50} color={colors.rest} />
+              </View>
+            </Animated.View>
+
+            {/* Title & Completed Pill */}
+            <View style={styles.completedTextBlock}>
+              <Text style={[styles.completedTitle, { color: colors.textPrimary }]}>
+                {t.workoutComplete}
               </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+              <View
+                style={[
+                  styles.completedPill,
+                  { backgroundColor: colors.restBg },
+                ]}
+              >
+                <MaterialIcons name="check-circle" size={16} color={colors.rest} />
+                <Text style={[styles.completedPillText, { color: colors.rest }]}>
+                  {totalRounds} {t.roundsCompleted}
+                </Text>
+              </View>
+            </View>
+
+            {/* 3-Column Workout Summary Card */}
+            <View
+              style={[
+                styles.statsCard,
+                {
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.divider,
+                },
+              ]}
+            >
+              <View style={styles.statItem}>
+                <Image
+                  source={require('../../assets/rounds.svg')}
+                  style={[styles.statIcon, { tintColor: colors.active }]}
+                  contentFit="contain"
+                />
+                <Text style={[styles.statValue, { color: colors.textPrimary }]}>
+                  {totalRounds}
+                </Text>
+                <Text
+                  style={[styles.statLabel, { color: colors.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {t.numberOfRounds}
+                </Text>
+              </View>
+
+              <View style={[styles.statDivider, { backgroundColor: colors.divider }]} />
+
+              <View style={styles.statItem}>
+                <Image
+                  source={require('../../assets/fight.svg')}
+                  style={[styles.statIcon, { tintColor: colors.active }]}
+                  contentFit="contain"
+                />
+                <Text style={[styles.statValue, { color: colors.textPrimary }]}>
+                  {formatCompactDuration(totalFightSeconds)}
+                </Text>
+                <Text
+                  style={[styles.statLabel, { color: colors.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {t.fight}
+                </Text>
+              </View>
+
+              <View style={[styles.statDivider, { backgroundColor: colors.divider }]} />
+
+              <View style={styles.statItem}>
+                <MaterialIcons name="timer" size={20} color={colors.active} />
+                <Text style={[styles.statValue, { color: colors.textPrimary }]}>
+                  {formatCompactDuration(totalWorkoutSeconds)}
+                </Text>
+                <Text
+                  style={[styles.statLabel, { color: colors.textSecondary }]}
+                  numberOfLines={1}
+                >
+                  {t.totalTrainingLength}
+                </Text>
+              </View>
+            </View>
+
+            {/* Action Pills */}
+            <View style={styles.completedActions}>
+              <TouchableOpacity
+                style={[styles.completedPrimaryBtn, { backgroundColor: colors.primary }]}
+                onPress={handleRestart}
+                activeOpacity={0.85}
+              >
+                <MaterialIcons name="replay" size={22} color="#FFFFFF" />
+                <Text style={styles.completedPrimaryText}>{t.trainAgain}</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.completedSecondaryBtn,
+                  { backgroundColor: colors.surfaceVariant },
+                ]}
+                onPress={() => navigation.goBack()}
+                activeOpacity={0.8}
+              >
+                <MaterialIcons name="check" size={20} color={colors.active} />
+                <Text style={[styles.completedSecondaryText, { color: colors.active }]}>
+                  {t.done}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </Animated.View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -268,7 +436,7 @@ const TrainingScreen: React.FC = () => {
 
               <ControlPanel
                 isRunning={isRunning}
-                onPauseResume={toggleRunning}
+                onPauseResume={handleTogglePauseResume}
                 onStop={handleStopPress}
                 onSkip={skipToNext}
                 colors={colors}
@@ -299,7 +467,7 @@ const TrainingScreen: React.FC = () => {
 
           <ControlPanel
             isRunning={isRunning}
-            onPauseResume={toggleRunning}
+            onPauseResume={handleTogglePauseResume}
             onStop={handleStopPress}
             onSkip={skipToNext}
             colors={colors}
@@ -368,30 +536,108 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 24,
   },
-  completedContainer: {
-    flex: 1,
+  completedScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+    paddingVertical: 24,
+  },
+  completedInner: {
+    width: '100%',
+    maxWidth: 360,
+    alignSelf: 'center',
+    alignItems: 'center',
+    gap: 24,
+  },
+  trophyOuterRing: {
+    width: 124,
+    height: 124,
+    borderRadius: 62,
+    borderWidth: 4,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 24,
-    gap: 20,
   },
-  completedSummary: {
-    fontSize: 18,
-    fontFamily: FontFamily.medium,
+  trophyInnerCircle: {
+    width: 102,
+    height: 102,
+    borderRadius: 51,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  completedTextBlock: {
+    alignItems: 'center',
+    gap: 10,
+  },
+  completedTitle: {
+    fontSize: 28,
+    lineHeight: 34,
+    fontFamily: FontFamily.bold,
+    letterSpacing: -0.5,
+    textAlign: 'center',
+  },
+  completedPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    borderRadius: 9999,
+  },
+  completedPillText: {
+    fontSize: 15,
+    fontFamily: FontFamily.semiBold,
+  },
+  statsCard: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 18,
+    paddingHorizontal: 8,
+  },
+  statItem: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 4,
+  },
+  statIcon: {
+    width: 20,
+    height: 20,
+  },
+  statValue: {
+    fontSize: 20,
+    fontFamily: FontFamily.bold,
+    fontVariant: ['tabular-nums'],
+  },
+  statLabel: {
+    fontSize: 12,
+    fontFamily: FontFamily.regular,
+    textAlign: 'center',
+  },
+  statDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 44,
   },
   completedActions: {
-    marginTop: 16,
     width: '100%',
-    maxWidth: 280,
     gap: 12,
+    marginTop: 4,
   },
   completedPrimaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    height: 54,
+    height: 56,
     borderRadius: 74,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+    elevation: 4,
   },
   completedPrimaryText: {
     color: '#FFFFFF',
@@ -399,9 +645,11 @@ const styles = StyleSheet.create({
     fontFamily: FontFamily.semiBold,
   },
   completedSecondaryBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 50,
+    gap: 6,
+    height: 52,
     borderRadius: 74,
   },
   completedSecondaryText: {
