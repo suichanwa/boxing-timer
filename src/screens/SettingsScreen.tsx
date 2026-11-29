@@ -5,7 +5,6 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  Animated,
   Modal,
   Pressable,
   ActivityIndicator,
@@ -22,7 +21,6 @@ import { useTheme } from '../hooks/useTheme';
 import { ThemeMode } from '../context/ThemeContext';
 import { useSettings } from '../context/SettingsContext';
 import { useMonetization } from '../context/MonetizationContext';
-import { useStaggeredItems } from '../hooks/useStaggeredItems';
 import { getLanguageDisplayName } from '../i18n/translations';
 import { RootStackParamList } from '../types/navigation';
 
@@ -41,7 +39,6 @@ const SettingsScreen: React.FC = () => {
     setRotationEnabled,
     t,
   } = useSettings();
-
   const {
     isPremium,
     isPurchasing,
@@ -52,7 +49,6 @@ const SettingsScreen: React.FC = () => {
   } = useMonetization();
 
   const [themeMenuVisible, setThemeMenuVisible] = useState(false);
-  const { itemsAnimatedStyles } = useStaggeredItems(7, 45);
 
   const themeLabels: Record<ThemeMode, string> = {
     system: t.themeSystem,
@@ -94,13 +90,7 @@ const SettingsScreen: React.FC = () => {
       >
         <View style={styles.settingsList}>
           {/* 1. Sound (Figma volume_up) */}
-          <Animated.View
-            style={[
-              styles.settingRow,
-              itemsAnimatedStyles[0],
-              { borderBottomColor: colors.divider },
-            ]}
-          >
+          <View style={[styles.settingRow, { borderBottomColor: colors.divider }]}>
             <View style={styles.rowLeft}>
               <View style={styles.iconBox}>
                 <MaterialIcons name="volume-up" size={24} color={colors.textPrimary} />
@@ -113,16 +103,10 @@ const SettingsScreen: React.FC = () => {
               </View>
             </View>
             <Toggle value={soundEnabled} onValueChange={setSoundEnabled} />
-          </Animated.View>
+          </View>
 
           {/* 2. Vibration (Figma vibration) */}
-          <Animated.View
-            style={[
-              styles.settingRow,
-              itemsAnimatedStyles[1],
-              { borderBottomColor: colors.divider },
-            ]}
-          >
+          <View style={[styles.settingRow, { borderBottomColor: colors.divider }]}>
             <View style={styles.rowLeft}>
               <View style={styles.iconBox}>
                 <MaterialIcons name="vibration" size={24} color={colors.textPrimary} />
@@ -137,16 +121,10 @@ const SettingsScreen: React.FC = () => {
               </View>
             </View>
             <Toggle value={vibrationEnabled} onValueChange={setVibrationEnabled} />
-          </Animated.View>
+          </View>
 
           {/* 3. Screen Rotation (Figma screen_rotation) */}
-          <Animated.View
-            style={[
-              styles.settingRow,
-              itemsAnimatedStyles[2],
-              { borderBottomColor: colors.divider },
-            ]}
-          >
+          <View style={[styles.settingRow, { borderBottomColor: colors.divider }]}>
             <View style={styles.rowLeft}>
               <View style={styles.iconBox}>
                 <MaterialIcons name="screen-rotation" size={24} color={colors.textPrimary} />
@@ -161,16 +139,10 @@ const SettingsScreen: React.FC = () => {
               </View>
             </View>
             <Toggle value={rotationEnabled} onValueChange={setRotationEnabled} />
-          </Animated.View>
+          </View>
 
           {/* 4. Language (Figma language) */}
-          <Animated.View
-            style={[
-              styles.settingRow,
-              itemsAnimatedStyles[3],
-              { borderBottomColor: colors.divider },
-            ]}
-          >
+          <View style={[styles.settingRow, { borderBottomColor: colors.divider }]}>
             <TouchableOpacity
               style={styles.fullRowPress}
               onPress={() => navigation.navigate('Language')}
@@ -201,16 +173,10 @@ const SettingsScreen: React.FC = () => {
                 />
               </View>
             </TouchableOpacity>
-          </Animated.View>
+          </View>
 
           {/* 5. Theme (Figma color_lens + Frame 23 dropdown menu) */}
-          <Animated.View
-            style={[
-              styles.settingRow,
-              itemsAnimatedStyles[4],
-              { borderBottomColor: colors.divider },
-            ]}
-          >
+          <View style={[styles.settingRow, { borderBottomColor: colors.divider }]}>
             <TouchableOpacity
               style={styles.fullRowPress}
               onPress={() => setThemeMenuVisible(true)}
@@ -241,15 +207,10 @@ const SettingsScreen: React.FC = () => {
                 />
               </View>
             </TouchableOpacity>
-          </Animated.View>
+          </View>
+
           {/* 6. Restore Purchases (Google Play Billing) */}
-          <Animated.View
-            style={[
-              styles.settingRow,
-              itemsAnimatedStyles[5],
-              { borderBottomColor: colors.divider },
-            ]}
-          >
+          <View style={[styles.settingRow, { borderBottomColor: colors.divider }]}>
             <TouchableOpacity
               style={styles.fullRowPress}
               onPress={restorePurchases}
@@ -286,19 +247,19 @@ const SettingsScreen: React.FC = () => {
                 )
               )}
             </TouchableOpacity>
-          </Animated.View>
+          </View>
         </View>
 
         {/* Premium Banner (hidden once isPremium is active) */}
         {!isPremium && (
-          <Animated.View style={[styles.premiumWrap, itemsAnimatedStyles[6]]}>
+          <View style={styles.premiumWrap}>
             <PremiumBlock
               onPress={buyRemoveAds}
               message={t.premiumMessage}
               price={priceLabel}
               loading={isPurchasing}
             />
-          </Animated.View>
+          </View>
         )}
       </ScrollView>
 

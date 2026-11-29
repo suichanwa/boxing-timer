@@ -215,9 +215,8 @@ const WorkoutSettings: React.FC = () => {
   };
 
   const handleOpenSettings = () => {
-    animateThenRun(() => {
-      navigation.navigate('Settings');
-    });
+    navigation.navigate('Settings');
+    animateThenRun();
   };
 
   return (

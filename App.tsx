@@ -1,11 +1,19 @@
 import 'react-native-gesture-handler';
 
-import React, { useEffect } from 'react';
-import { LogBox, StatusBar } from 'react-native';
+import React, { useEffect, useMemo } from 'react';
+import { Easing, LogBox, StatusBar, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { NavigationContainer } from '@react-navigation/native';
-import { createStackNavigator } from '@react-navigation/stack';
+import {
+  NavigationContainer,
+  DefaultTheme,
+  DarkTheme,
+  Theme,
+} from '@react-navigation/native';
+import {
+  createStackNavigator,
+  CardStyleInterpolators,
+} from '@react-navigation/stack';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 
@@ -29,6 +37,23 @@ LogBox.ignoreLogs([
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+const FAST_TRANSITION = {
+  open: {
+    animation: 'timing' as const,
+    config: {
+      duration: 210,
+      easing: Easing.out(Easing.cubic),
+    },
+  },
+  close: {
+    animation: 'timing' as const,
+    config: {
+      duration: 180,
+      easing: Easing.out(Easing.cubic),
+    },
+  },
+};
+
 const AppNavigator: React.FC<{ fontsLoaded: boolean }> = ({ fontsLoaded }) => {
   const { colors, isDark } = useTheme();
   const { isLoaded, hasSeenIntro } = useSettings();
@@ -41,23 +66,46 @@ const AppNavigator: React.FC<{ fontsLoaded: boolean }> = ({ fontsLoaded }) => {
     }
   }, [appReady]);
 
+  const navigationTheme = useMemo<Theme>(() => {
+    const base = isDark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      dark: isDark,
+      colors: {
+        ...base.colors,
+        primary: colors.primary,
+        background: colors.background,
+        card: colors.background,
+        text: colors.textPrimary,
+        border: colors.border,
+        notification: colors.primary,
+      },
+    };
+  }, [colors, isDark]);
+
   if (!appReady) {
-    return null;
+    return <View style={{ flex: 1, backgroundColor: colors.background }} />;
   }
 
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
       <StatusBar
         barStyle={isDark ? 'light-content' : 'dark-content'}
         backgroundColor={colors.background}
+        animated={false}
       />
-      <NavigationContainer>
+      <NavigationContainer theme={navigationTheme}>
         <Stack.Navigator
           initialRouteName={hasSeenIntro ? 'WorkoutSettings' : 'Frame'}
+          detachInactiveScreens={false}
           screenOptions={{
             headerShown: false,
-            cardStyle: { backgroundColor: colors.background },
+            cardStyle: { backgroundColor: colors.background, opacity: 1 },
+            cardOverlayEnabled: false,
+            cardShadowEnabled: false,
             gestureEnabled: true,
+            cardStyleInterpolator: CardStyleInterpolators.forHorizontalIOS,
+            transitionSpec: FAST_TRANSITION,
           }}
         >
           <Stack.Screen name="Frame" component={Frame} options={{ gestureEnabled: false }} />
@@ -75,7 +123,7 @@ const AppNavigator: React.FC<{ fontsLoaded: boolean }> = ({ fontsLoaded }) => {
           <Stack.Screen name="Language" component={LanguageScreen} />
         </Stack.Navigator>
       </NavigationContainer>
-    </>
+    </View>
   );
 };
 
