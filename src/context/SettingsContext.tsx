@@ -20,6 +20,7 @@ export interface SettingsState {
   rotationEnabled: boolean;
   languageCode: LanguageCode;
   hasSeenIntro: boolean;
+  isPremium: boolean;
   workoutConfig: WorkoutConfig;
 }
 
@@ -30,6 +31,7 @@ export interface SettingsContextValue extends SettingsState {
   setVibrationEnabled: (value: boolean) => void;
   setRotationEnabled: (value: boolean) => void;
   setLanguageCode: (code: LanguageCode) => void;
+  setIsPremium: (value: boolean) => void;
   markIntroSeen: () => void;
   updateWorkoutConfig: (patch: Partial<WorkoutConfig>) => void;
 }
@@ -42,6 +44,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   rotationEnabled: false,
   languageCode: 'en',
   hasSeenIntro: false,
+  isPremium: false,
   workoutConfig: {
     roundDuration: 180,
     restDuration: 20,
@@ -139,6 +142,11 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [updateState]
   );
 
+  const setIsPremium = useCallback(
+    (value: boolean) => updateState((prev) => ({ ...prev, isPremium: value })),
+    [updateState]
+  );
+
   const markIntroSeen = useCallback(
     () => updateState((prev) => ({ ...prev, hasSeenIntro: true })),
     [updateState]
@@ -167,6 +175,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setVibrationEnabled,
       setRotationEnabled,
       setLanguageCode,
+      setIsPremium,
       markIntroSeen,
       updateWorkoutConfig,
     }),
@@ -178,6 +187,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       setVibrationEnabled,
       setRotationEnabled,
       setLanguageCode,
+      setIsPremium,
       markIntroSeen,
       updateWorkoutConfig,
     ]

@@ -1,5 +1,13 @@
 import React from 'react';
-import { StyleSheet, View, Text, TouchableOpacity, StyleProp, ViewStyle } from 'react-native';
+import {
+  StyleSheet,
+  View,
+  Text,
+  TouchableOpacity,
+  ActivityIndicator,
+  StyleProp,
+  ViewStyle,
+} from 'react-native';
 import { Image } from 'expo-image';
 import { FontFamily, Color } from '../styles/GlobalStyles';
 import { useTheme } from '../src/hooks/useTheme';
@@ -10,6 +18,7 @@ interface PremiumBlockProps {
   message?: string;
   style?: StyleProp<ViewStyle>;
   visible?: boolean;
+  loading?: boolean;
 }
 
 const PremiumBlock: React.FC<PremiumBlockProps> = ({
@@ -18,6 +27,7 @@ const PremiumBlock: React.FC<PremiumBlockProps> = ({
   message = 'Get rid of the annoying ads!',
   style,
   visible = true,
+  loading = false,
 }) => {
   const { colors } = useTheme();
 
@@ -27,6 +37,7 @@ const PremiumBlock: React.FC<PremiumBlockProps> = ({
     <TouchableOpacity
       activeOpacity={0.9}
       onPress={onPress}
+      disabled={loading}
       style={[styles.premiumBlock, { backgroundColor: colors.bannerBg }, style]}
     >
       <View style={styles.backgroundContainer} pointerEvents="none">
@@ -45,9 +56,13 @@ const PremiumBlock: React.FC<PremiumBlockProps> = ({
 
       <View style={styles.buttonContainer}>
         <View style={styles.primaryBtn}>
-          <Text style={[styles.buttonText, { color: colors.primaryCta }]} numberOfLines={1}>
-            {price}
-          </Text>
+          {loading ? (
+            <ActivityIndicator size="small" color={colors.primaryCta} />
+          ) : (
+            <Text style={[styles.buttonText, { color: colors.primaryCta }]} numberOfLines={1}>
+              {price}
+            </Text>
+          )}
         </View>
       </View>
     </TouchableOpacity>

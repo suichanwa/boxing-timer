@@ -82,6 +82,16 @@ export interface TranslationStrings {
   premiumPrice: string;
   premiumTitle: string;
   premiumDialogMessage: string;
+  restorePurchases: string;
+  restorePurchasesDesc: string;
+  premiumActive: string;
+  premiumActiveDesc: string;
+  purchaseSuccessTitle: string;
+  purchaseSuccessMsg: string;
+  restoreSuccessMsg: string;
+  restoreNoneMsg: string;
+  purchaseUnavailableTitle: string;
+  purchaseUnavailableMsg: string;
   cancel: string;
   ok: string;
 }
@@ -133,6 +143,17 @@ const en: TranslationStrings = {
   premiumPrice: 'For 0.99 USD',
   premiumTitle: 'Boxing Timer Pro',
   premiumDialogMessage: 'Enjoy ad-free training! In-app purchases will be enabled in the Play Store release.',
+  restorePurchases: 'Restore Purchases',
+  restorePurchasesDesc: 'Restore previous ad-free purchase',
+  premiumActive: 'Ad-Free Pro Active',
+  premiumActiveDesc: 'Thank you for supporting Boxing Timer!',
+  purchaseSuccessTitle: 'Ads Removed!',
+  purchaseSuccessMsg: 'Thank you! Boxing Timer is now completely ad-free.',
+  restoreSuccessMsg: 'Your ad-free purchase has been restored.',
+  restoreNoneMsg: 'No previous ad-free purchase was found for this account.',
+  purchaseUnavailableTitle: 'Google Play Required',
+  purchaseUnavailableMsg:
+    'In-app purchases require the app to be installed from Google Play (or Play Console Internal Testing) with the "remove_ads" product configured.',
   cancel: 'Cancel',
   ok: 'OK',
 };

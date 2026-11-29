@@ -11,6 +11,7 @@ import * as SplashScreen from 'expo-splash-screen';
 
 import { ThemeProvider } from './src/context/ThemeContext';
 import { SettingsProvider, useSettings } from './src/context/SettingsContext';
+import { MonetizationProvider } from './src/context/MonetizationContext';
 import { useTheme } from './src/hooks/useTheme';
 import { RootStackParamList } from './src/types/navigation';
 
@@ -98,7 +99,9 @@ export default function App() {
       <SafeAreaProvider>
         <ThemeProvider>
           <SettingsProvider>
-            <AppNavigator fontsLoaded={readyForFonts} />
+            <MonetizationProvider>
+              <AppNavigator fontsLoaded={readyForFonts} />
+            </MonetizationProvider>
           </SettingsProvider>
         </ThemeProvider>
       </SafeAreaProvider>

@@ -23,6 +23,7 @@ import { useTimer, TimerPhase } from '../hooks/useTimer';
 import { useTimerAnimation } from '../hooks/useTimerAnimation';
 import { useTheme } from '../hooks/useTheme';
 import { useSettings } from '../context/SettingsContext';
+import { useMonetization } from '../context/MonetizationContext';
 import { soundManager } from '../utils/sound';
 import { RootStackParamList } from '../types/navigation';
 
@@ -36,6 +37,7 @@ const TrainingScreen: React.FC = () => {
   const route = useRoute<TrainingRouteProp>();
   const { colors } = useTheme();
   const { soundEnabled, vibrationEnabled, t } = useSettings();
+  const { showWorkoutCompleteInterstitial } = useMonetization();
   const { width, height } = useWindowDimensions();
 
   const isLandscape = width > height;
@@ -79,7 +81,10 @@ const TrainingScreen: React.FC = () => {
     if (vibrationEnabled) {
       Vibration.vibrate([0, 300, 120, 300, 120, 400]);
     }
-  }, [soundEnabled, vibrationEnabled]);
+    setTimeout(() => {
+      showWorkoutCompleteInterstitial();
+    }, 900);
+  }, [soundEnabled, vibrationEnabled, showWorkoutCompleteInterstitial]);
 
   const {
     phase,

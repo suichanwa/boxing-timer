@@ -5,7 +5,6 @@ import {
   View,
   TouchableOpacity,
   ScrollView,
-  Alert as NativeAlert,
   Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,8 +14,10 @@ import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { FontFamily, FontSize } from '../../styles/GlobalStyles';
 import PremiumBlock from '../../components/PremiumBlock';
+import AdBanner from '../../components/AdBanner';
 import { useTheme } from '../hooks/useTheme';
 import { useSettings } from '../context/SettingsContext';
+import { useMonetization } from '../context/MonetizationContext';
 import { useButtonAnimation } from '../hooks/useButtonAnimation';
 import { soundManager } from '../utils/sound';
 import { RootStackParamList } from '../types/navigation';
@@ -139,6 +140,7 @@ const WorkoutSettings: React.FC = () => {
   const navigation = useNavigation<WorkoutNavProp>();
   const { colors } = useTheme();
   const { workoutConfig, updateWorkoutConfig, soundEnabled, t } = useSettings();
+  const { isPremium, isPurchasing, priceLabel, buyRemoveAds } = useMonetization();
   const { scale, rotation, animateThenRun } = useButtonAnimation(180);
 
   const { roundDuration, restDuration, rounds, warmupDuration } = workoutConfig;
@@ -216,10 +218,6 @@ const WorkoutSettings: React.FC = () => {
     animateThenRun(() => {
       navigation.navigate('Settings');
     });
-  };
-
-  const handlePremiumPress = () => {
-    NativeAlert.alert(t.premiumTitle, t.premiumDialogMessage, [{ text: t.ok }]);
   };
 
   return (
@@ -356,15 +354,21 @@ const WorkoutSettings: React.FC = () => {
           </View>
         </View>
 
-        {/* Bottom Premium Banner (Figma Ad 800px - 320px) */}
-        <View style={styles.premiumWrap}>
-          <PremiumBlock
-            onPress={handlePremiumPress}
-            message={t.premiumMessage}
-            price={t.premiumPrice}
-          />
-        </View>
+        {/* Bottom Premium Banner (hidden once isPremium is active) */}
+        {!isPremium && (
+          <View style={styles.premiumWrap}>
+            <PremiumBlock
+              onPress={buyRemoveAds}
+              message={t.premiumMessage}
+              price={priceLabel}
+              loading={isPurchasing}
+            />
+          </View>
+        )}
       </ScrollView>
+
+      {/* Google AdMob Adaptive Banner (hidden once isPremium is active) */}
+      <AdBanner />
     </SafeAreaView>
   );
 };

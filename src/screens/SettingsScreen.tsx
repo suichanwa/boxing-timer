@@ -8,7 +8,7 @@ import {
   Animated,
   Modal,
   Pressable,
-  Alert as NativeAlert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -16,10 +16,12 @@ import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { FontFamily, FontSize } from '../../styles/GlobalStyles';
 import PremiumBlock from '../../components/PremiumBlock';
+import AdBanner from '../../components/AdBanner';
 import Toggle from '../../components/Toggle';
 import { useTheme } from '../hooks/useTheme';
 import { ThemeMode } from '../context/ThemeContext';
 import { useSettings } from '../context/SettingsContext';
+import { useMonetization } from '../context/MonetizationContext';
 import { useStaggeredItems } from '../hooks/useStaggeredItems';
 import { getLanguageDisplayName } from '../i18n/translations';
 import { RootStackParamList } from '../types/navigation';
@@ -40,8 +42,17 @@ const SettingsScreen: React.FC = () => {
     t,
   } = useSettings();
 
+  const {
+    isPremium,
+    isPurchasing,
+    isRestoring,
+    priceLabel,
+    buyRemoveAds,
+    restorePurchases,
+  } = useMonetization();
+
   const [themeMenuVisible, setThemeMenuVisible] = useState(false);
-  const { itemsAnimatedStyles } = useStaggeredItems(6, 45);
+  const { itemsAnimatedStyles } = useStaggeredItems(7, 45);
 
   const themeLabels: Record<ThemeMode, string> = {
     system: t.themeSystem,
@@ -52,10 +63,6 @@ const SettingsScreen: React.FC = () => {
   const handleSelectTheme = (mode: ThemeMode) => {
     setThemeMode(mode);
     setThemeMenuVisible(false);
-  };
-
-  const handlePremiumPress = () => {
-    NativeAlert.alert(t.premiumTitle, t.premiumDialogMessage, [{ text: t.ok }]);
   };
 
   return (
@@ -235,17 +242,68 @@ const SettingsScreen: React.FC = () => {
               </View>
             </TouchableOpacity>
           </Animated.View>
+          {/* 6. Restore Purchases (Google Play Billing) */}
+          <Animated.View
+            style={[
+              styles.settingRow,
+              itemsAnimatedStyles[5],
+              { borderBottomColor: colors.divider },
+            ]}
+          >
+            <TouchableOpacity
+              style={styles.fullRowPress}
+              onPress={restorePurchases}
+              disabled={isRestoring}
+              activeOpacity={0.7}
+            >
+              <View style={styles.rowLeft}>
+                <View style={styles.iconBox}>
+                  <MaterialIcons
+                    name={isPremium ? 'verified' : 'restore'}
+                    size={24}
+                    color={isPremium ? colors.active : colors.textPrimary}
+                  />
+                </View>
+                <View style={styles.textGroup}>
+                  <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+                    {isPremium ? t.premiumActive : t.restorePurchases}
+                  </Text>
+                  <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>
+                    {isPremium ? t.premiumActiveDesc : t.restorePurchasesDesc}
+                  </Text>
+                </View>
+              </View>
+
+              {isRestoring ? (
+                <ActivityIndicator size="small" color={colors.active} />
+              ) : (
+                !isPremium && (
+                  <MaterialIcons
+                    name="chevron-right"
+                    size={20}
+                    color={colors.textSecondary}
+                  />
+                )
+              )}
+            </TouchableOpacity>
+          </Animated.View>
         </View>
 
-        {/* Premium Banner (Figma Frame 10 / 17) */}
-        <Animated.View style={[styles.premiumWrap, itemsAnimatedStyles[5]]}>
-          <PremiumBlock
-            onPress={handlePremiumPress}
-            message={t.premiumMessage}
-            price={t.premiumPrice}
-          />
-        </Animated.View>
+        {/* Premium Banner (hidden once isPremium is active) */}
+        {!isPremium && (
+          <Animated.View style={[styles.premiumWrap, itemsAnimatedStyles[6]]}>
+            <PremiumBlock
+              onPress={buyRemoveAds}
+              message={t.premiumMessage}
+              price={priceLabel}
+              loading={isPurchasing}
+            />
+          </Animated.View>
+        )}
       </ScrollView>
+
+      {/* Google AdMob Adaptive Banner (hidden once isPremium is active) */}
+      <AdBanner />
 
       {/* Theme Picker Menu Modal (Figma Frame 23 #825:906) */}
       <Modal
