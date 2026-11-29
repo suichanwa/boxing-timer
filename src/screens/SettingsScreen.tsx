@@ -8,14 +8,12 @@ import {
   Animated,
   Modal,
   Pressable,
-  Alert as NativeAlert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { FontFamily, FontSize } from '../../styles/GlobalStyles';
-import PremiumBlock from '../../components/PremiumBlock';
 import Toggle from '../../components/Toggle';
 import { useTheme } from '../hooks/useTheme';
 import { ThemeMode } from '../context/ThemeContext';
@@ -41,7 +39,7 @@ const SettingsScreen: React.FC = () => {
   } = useSettings();
 
   const [themeMenuVisible, setThemeMenuVisible] = useState(false);
-  const { itemsAnimatedStyles } = useStaggeredItems(6, 45);
+  const { itemsAnimatedStyles } = useStaggeredItems(5, 45);
 
   const themeLabels: Record<ThemeMode, string> = {
     system: t.themeSystem,
@@ -52,10 +50,6 @@ const SettingsScreen: React.FC = () => {
   const handleSelectTheme = (mode: ThemeMode) => {
     setThemeMode(mode);
     setThemeMenuVisible(false);
-  };
-
-  const handlePremiumPress = () => {
-    NativeAlert.alert(t.premiumTitle, t.premiumDialogMessage, [{ text: t.ok }]);
   };
 
   return (
@@ -236,15 +230,6 @@ const SettingsScreen: React.FC = () => {
             </TouchableOpacity>
           </Animated.View>
         </View>
-
-        {/* Premium Banner (Figma Frame 10 / 17) */}
-        <Animated.View style={[styles.premiumWrap, itemsAnimatedStyles[5]]}>
-          <PremiumBlock
-            onPress={handlePremiumPress}
-            message={t.premiumMessage}
-            price={t.premiumPrice}
-          />
-        </Animated.View>
       </ScrollView>
 
       {/* Theme Picker Menu Modal (Figma Frame 23 #825:906) */}

@@ -5,7 +5,6 @@ import {
   View,
   TouchableOpacity,
   ScrollView,
-  Alert as NativeAlert,
   Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,7 +13,6 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { FontFamily, FontSize } from '../../styles/GlobalStyles';
-import PremiumBlock from '../../components/PremiumBlock';
 import { useTheme } from '../hooks/useTheme';
 import { useSettings } from '../context/SettingsContext';
 import { useButtonAnimation } from '../hooks/useButtonAnimation';
@@ -218,10 +216,6 @@ const WorkoutSettings: React.FC = () => {
     });
   };
 
-  const handlePremiumPress = () => {
-    NativeAlert.alert(t.premiumTitle, t.premiumDialogMessage, [{ text: t.ok }]);
-  };
-
   return (
     <SafeAreaView
       style={[styles.container, { backgroundColor: colors.background }]}
@@ -354,15 +348,6 @@ const WorkoutSettings: React.FC = () => {
               <MaterialIcons name="play-arrow" size={50} color={colors.playButtonIcon} />
             </TouchableOpacity>
           </View>
-        </View>
-
-        {/* Bottom Premium Banner (Figma Ad 800px - 320px) */}
-        <View style={styles.premiumWrap}>
-          <PremiumBlock
-            onPress={handlePremiumPress}
-            message={t.premiumMessage}
-            price={t.premiumPrice}
-          />
         </View>
       </ScrollView>
     </SafeAreaView>
