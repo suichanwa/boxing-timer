@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Animated, useWindowDimensions } from 'react-native';
+import { StyleSheet, Animated, Text, View, useWindowDimensions } from 'react-native';
 import { FontFamily } from '../../styles/GlobalStyles';
 
 interface TimerDisplayProps {
@@ -24,38 +24,101 @@ const TimerDisplay: React.FC<TimerDisplayProps> = ({
   const mm = minutes.toString().padStart(2, '0');
   const ss = seconds.toString().padStart(2, '0');
 
-  // Figma uses 256px / 0.85em on 393x852 portrait, and horizontal 02:59 in landscape (Frame 20)
   const fontSize = isLandscape
-    ? Math.round(Math.min(width * 0.24, height * 0.56, 220))
-    : Math.round(Math.min(width * 0.56, height * 0.245, 224));
+    ? Math.round(Math.min(width * 0.22, height * 0.5, 200))
+    : Math.round(Math.min(width * 0.5, height * 0.22, 208));
 
-  const lineHeight = isLandscape ? Math.round(fontSize * 1.05) : Math.round(fontSize * 0.88);
+  // Keep lineHeight strictly larger than fontSize so Android never clips ascenders/descenders
+  const safeLineHeight = Math.round(fontSize * 1.12);
+  const fontFamily = isRunning ? FontFamily.bold : FontFamily.regular;
+
+  if (isLandscape) {
+    return (
+      <Animated.View
+        style={[styles.landscapeWrap, { transform: [{ scale: timerScale }] }]}
+      >
+        <Text
+          style={[
+            styles.digitText,
+            {
+              fontSize,
+              lineHeight: safeLineHeight,
+              fontFamily,
+              color,
+            },
+          ]}
+          allowFontScaling={false}
+          numberOfLines={1}
+        >
+          {`${mm}:${ss}`}
+        </Text>
+      </Animated.View>
+    );
+  }
 
   return (
-    <Animated.Text
-      style={[
-        styles.timerText,
-        {
-          fontSize,
-          lineHeight,
-          fontFamily: isRunning ? FontFamily.bold : FontFamily.regular,
-          color,
-          transform: [{ scale: timerScale }],
-        },
-      ]}
-      adjustsFontSizeToFit
-      numberOfLines={isLandscape ? 1 : 2}
+    <Animated.View
+      style={[styles.portraitWrap, { transform: [{ scale: timerScale }] }]}
     >
-      {isLandscape ? `${mm}:${ss}` : `${mm}\n${ss}`}
-    </Animated.Text>
+      <View style={styles.rowBox}>
+        <Text
+          style={[
+            styles.digitText,
+            {
+              fontSize,
+              lineHeight: safeLineHeight,
+              fontFamily,
+              color,
+            },
+          ]}
+          allowFontScaling={false}
+          numberOfLines={1}
+        >
+          {mm}
+        </Text>
+      </View>
+
+      <View style={[styles.rowBox, { marginTop: -Math.round(fontSize * 0.16) }]}>
+        <Text
+          style={[
+            styles.digitText,
+            {
+              fontSize,
+              lineHeight: safeLineHeight,
+              fontFamily,
+              color,
+            },
+          ]}
+          allowFontScaling={false}
+          numberOfLines={1}
+        >
+          {ss}
+        </Text>
+      </View>
+    </Animated.View>
   );
 };
 
 const styles = StyleSheet.create({
-  timerText: {
+  portraitWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'visible',
+  },
+  landscapeWrap: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'visible',
+  },
+  rowBox: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'visible',
+  },
+  digitText: {
     textAlign: 'center',
     fontVariant: ['tabular-nums'],
-    includeFontPadding: false,
+    includeFontPadding: true,
   },
 });
 
