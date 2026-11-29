@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "boxing-timer",
+    "name": "Boxing Timer",
     "slug": "boxing-timer",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "newArchEnabled": false,
     "splash": {
       "image": "./assets/splash-icon.png",

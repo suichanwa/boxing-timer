@@ -1,291 +1,322 @@
-import React, { useState, useEffect } from "react";
-import { StyleSheet, View, Text, TouchableOpacity, SafeAreaView, ScrollView, Animated } from "react-native";
-import { Image } from "expo-image";
-import { useNavigation, useRoute } from "@react-navigation/native";
-import { FontFamily, FontSize, Padding, Gap } from "../../styles/GlobalStyles";
-import PremiumBlock from "../../components/PremiumBlock";
-import Toggle from "../../components/Toggle";
+import React, { useState } from 'react';
+import {
+  StyleSheet,
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  Animated,
+  Modal,
+  Pressable,
+  Alert as NativeAlert,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { FontFamily, FontSize } from '../../styles/GlobalStyles';
+import PremiumBlock from '../../components/PremiumBlock';
+import Toggle from '../../components/Toggle';
+import { useTheme } from '../hooks/useTheme';
+import { ThemeMode } from '../context/ThemeContext';
+import { useSettings } from '../context/SettingsContext';
+import { useStaggeredItems } from '../hooks/useStaggeredItems';
+import { getLanguageDisplayName } from '../i18n/translations';
+import { RootStackParamList } from '../types/navigation';
 
-// Import theme hook
-import { useTheme } from "../hooks/useTheme";
+type SettingsNavProp = StackNavigationProp<RootStackParamList, 'Settings'>;
 
-import { useScreenAnimation } from "../hooks/useScreenAnimation";
-import { useStaggeredItems } from "../hooks/useStaggeredItems";
-import { useButtonAnimation } from "../hooks/useButtonAnimation";
+const SettingsScreen: React.FC = () => {
+  const navigation = useNavigation<SettingsNavProp>();
+  const { colors, themeMode, setThemeMode } = useTheme();
+  const {
+    soundEnabled,
+    vibrationEnabled,
+    rotationEnabled,
+    languageCode,
+    setSoundEnabled,
+    setVibrationEnabled,
+    setRotationEnabled,
+    t,
+  } = useSettings();
 
-const SettingsHeader = ({ onBackPress, colors }) => {
-  const { scale, rotation, animateThenRun } = useButtonAnimation(-30);
+  const [themeMenuVisible, setThemeMenuVisible] = useState(false);
+  const { itemsAnimatedStyles } = useStaggeredItems(6, 45);
 
-  const handleBackPress = () => {
-    animateThenRun(onBackPress);
+  const themeLabels: Record<ThemeMode, string> = {
+    system: t.themeSystem,
+    light: t.themeLight,
+    dark: t.themeDark,
+  };
+
+  const handleSelectTheme = (mode: ThemeMode) => {
+    setThemeMode(mode);
+    setThemeMenuVisible(false);
+  };
+
+  const handlePremiumPress = () => {
+    NativeAlert.alert(t.premiumTitle, t.premiumDialogMessage, [{ text: t.ok }]);
   };
 
   return (
-    <View style={[styles.header, { borderBottomColor: colors.divider }]}>
-      <Animated.View style={{
-        transform: [
-          { scale },
-          { rotate: rotation }
-        ]
-      }}>
-        <TouchableOpacity 
-          style={styles.backButton}
-          onPress={handleBackPress}
-        >
-          <View style={styles.arrowBack}>
-            <View style={[styles.arrowLine, { backgroundColor: colors.active }]} />
-            <View style={[styles.arrowHead, { borderColor: colors.active }]} />
-          </View>
-        </TouchableOpacity>
-      </Animated.View>
-      <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Settings</Text>
-      <View style={styles.placeholder} />
-    </View>
-  );
-};
-
-const SettingItem = ({ label, description, value, onValueChange, animStyle, colors, icon }) => {
-  return (
-    <Animated.View style={[
-      styles.settingRow, 
-      animStyle, 
-      { borderBottomColor: colors.border }
-    ]}>
-      <View style={styles.settingLabelContainer}>
-        {icon && (
-          <View style={styles.iconContainer}>
-            {icon}
-          </View>
-        )}
-        <View style={styles.settingTextContainer}>
-          <Text style={[styles.settingLabel, { color: colors.textPrimary }]}>{label}</Text>
-          <Text style={[styles.settingDescription, { color: colors.textSecondary }]}>{description}</Text>
-        </View>
-      </View>
-      <Toggle 
-        value={value}
-        onValueChange={onValueChange}
-      />
-    </Animated.View>
-  );
-};
-
-const LanguageSelector = ({ label, description, selectedLanguage, onPress, animStyle, colors, icon }) => {
-  return (
-    <Animated.View style={[
-      styles.settingRow, 
-      animStyle, 
-      { borderBottomColor: colors.border }
-    ]}>
-      <View style={styles.settingLabelContainer}>
-        {icon && (
-          <View style={styles.iconContainer}>
-            {icon}
-          </View>
-        )}
-        <View style={styles.settingTextContainer}>
-          <Text style={[styles.settingLabel, { color: colors.textPrimary }]}>{label}</Text>
-          <Text style={[styles.settingDescription, { color: colors.textSecondary }]}>{description}</Text>
-        </View>
-      </View>
-      <TouchableOpacity 
-        style={styles.languageSelector}
-        onPress={onPress}
-      >
-        <Text style={[styles.languageText, { color: colors.textPrimary }]}>{selectedLanguage}</Text>
-        <MaterialIcons name="arrow-forward-ios" size={14} color={colors.textSecondary} />
-      </TouchableOpacity>
-    </Animated.View>
-  );
-};
-
-const PremiumBanner = ({ onPress, animStyle, colors }) => {
-  return (
-    <Animated.View style={[styles.premiumBlockContainer, animStyle]}>
-      <PremiumBlock 
-        onPress={onPress}
-        message="Get rid of the annoying ads!"
-        price="For 0.99 USD"
-      />
-    </Animated.View>
-  );
-};
-
-// Language code to display name mapping
-const languageNames = {
-  'en': 'English',
-  'es': 'Spanish',
-  'fr': 'French',
-  'de': 'German',
-  'it': 'Italian',
-  'pt': 'Portuguese',
-  'ru': 'Russian',
-  'zh': 'Chinese',
-  'ar': 'Arabic',
-  'bn': 'Bengali',
-  'ja': 'Japanese',
-  'ur': 'Urdu',
-  'hi': 'Hindi',
-};
-
-// =====================================
-// Main Component
-// =====================================
-const SettingsScreen = () => {
-  const navigation = useNavigation();
-  const route = useRoute();
-  
-  // Get theme context
-  const { colors, isDark, toggleTheme } = useTheme();
-  
-  // Settings state
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const [vibrationEnabled, setVibrationEnabled] = useState(true);
-  const [rotationEnabled, setRotationEnabled] = useState(false);
-  const [languageCode, setLanguageCode] = useState("en");
-  
-  const { opacity, translateY, animateOut } = useScreenAnimation();
-  
-  // Now we need 6 items for animation (including new options)
-  const { itemsAnimatedStyles, resetItemAnimations } = useStaggeredItems(6);
-  
-  // Handle language selection from LanguageScreen
-  useEffect(() => {
-    if (route.params?.selectedLanguage) {
-      setLanguageCode(route.params.selectedLanguage);
-    }
-  }, [route.params?.selectedLanguage]);
-  
-  // Fixed handleBack function to ensure we navigate to WorkoutSettings
-  const handleBack = () => {
-    animateOut(() => {
-      // Explicitly navigate to WorkoutSettings instead of just going back
-      navigation.navigate("WorkoutSettings");
-    });
-  };
-  
-  const handlePremiumPurchase = () => {
-    console.log("Premium purchase initiated");
-  };
-
-  const handleLanguagePress = () => {
-    navigation.navigate("Language", { currentLanguage: languageCode });
-  };
-
-  return (
-    <Animated.View 
-      style={[
-        styles.container,
-        {
-          opacity,
-          transform: [{ translateY }],
-          backgroundColor: colors.background
-        }
-      ]}
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      edges={['top', 'bottom']}
     >
-      <SafeAreaView style={styles.safeArea}>
-        <ScrollView style={styles.scrollView}>
-          {/* Header */}
-          <SettingsHeader onBackPress={handleBack} colors={colors} />
-          
-          {/* Settings Section */}
-          <View style={styles.settingsSection}>
-            {/* Sound Setting */}
-            <SettingItem 
-              label="Sound"
-              description="Play sounds for timer events"
-              value={soundEnabled}
-              onValueChange={setSoundEnabled}
-              animStyle={itemsAnimatedStyles[0]}
-              colors={colors}
-              icon={
-                <MaterialIcons 
-                  name="volume-up" 
-                  size={24} 
-                  color={colors.textPrimary} 
+      {/* Header (Figma Frame 10 / 17) */}
+      <View style={[styles.header, { backgroundColor: colors.background }]}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <MaterialIcons name="arrow-back" size={24} color={colors.textPrimary} />
+        </TouchableOpacity>
+        <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+          {t.settings}
+        </Text>
+        <View style={styles.headerSpacer} />
+      </View>
+
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.settingsList}>
+          {/* 1. Sound (Figma volume_up) */}
+          <Animated.View
+            style={[
+              styles.settingRow,
+              itemsAnimatedStyles[0],
+              { borderBottomColor: colors.divider },
+            ]}
+          >
+            <View style={styles.rowLeft}>
+              <View style={styles.iconBox}>
+                <MaterialIcons name="volume-up" size={24} color={colors.textPrimary} />
+              </View>
+              <View style={styles.textGroup}>
+                <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>{t.sound}</Text>
+                <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>
+                  {t.soundDesc}
+                </Text>
+              </View>
+            </View>
+            <Toggle value={soundEnabled} onValueChange={setSoundEnabled} />
+          </Animated.View>
+
+          {/* 2. Vibration (Figma vibration) */}
+          <Animated.View
+            style={[
+              styles.settingRow,
+              itemsAnimatedStyles[1],
+              { borderBottomColor: colors.divider },
+            ]}
+          >
+            <View style={styles.rowLeft}>
+              <View style={styles.iconBox}>
+                <MaterialIcons name="vibration" size={24} color={colors.textPrimary} />
+              </View>
+              <View style={styles.textGroup}>
+                <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+                  {t.vibration}
+                </Text>
+                <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>
+                  {t.vibrationDesc}
+                </Text>
+              </View>
+            </View>
+            <Toggle value={vibrationEnabled} onValueChange={setVibrationEnabled} />
+          </Animated.View>
+
+          {/* 3. Screen Rotation (Figma screen_rotation) */}
+          <Animated.View
+            style={[
+              styles.settingRow,
+              itemsAnimatedStyles[2],
+              { borderBottomColor: colors.divider },
+            ]}
+          >
+            <View style={styles.rowLeft}>
+              <View style={styles.iconBox}>
+                <MaterialIcons name="screen-rotation" size={24} color={colors.textPrimary} />
+              </View>
+              <View style={styles.textGroup}>
+                <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+                  {t.screenRotation}
+                </Text>
+                <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>
+                  {t.screenRotationDesc}
+                </Text>
+              </View>
+            </View>
+            <Toggle value={rotationEnabled} onValueChange={setRotationEnabled} />
+          </Animated.View>
+
+          {/* 4. Language (Figma language) */}
+          <Animated.View
+            style={[
+              styles.settingRow,
+              itemsAnimatedStyles[3],
+              { borderBottomColor: colors.divider },
+            ]}
+          >
+            <TouchableOpacity
+              style={styles.fullRowPress}
+              onPress={() => navigation.navigate('Language')}
+              activeOpacity={0.7}
+            >
+              <View style={styles.rowLeft}>
+                <View style={styles.iconBox}>
+                  <MaterialIcons name="language" size={24} color={colors.textPrimary} />
+                </View>
+                <View style={styles.textGroup}>
+                  <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+                    {t.language}
+                  </Text>
+                  <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>
+                    {t.languageDesc}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.selectorRight}>
+                <Text style={[styles.selectorValue, { color: colors.textSecondary }]}>
+                  {getLanguageDisplayName(languageCode)}
+                </Text>
+                <MaterialIcons
+                  name="chevron-right"
+                  size={20}
+                  color={colors.textSecondary}
                 />
-              }
-            />
-            
-            {/* Vibration Setting */}
-            <SettingItem 
-              label="Vibration"
-              description="Vibrate on timer events"
-              value={vibrationEnabled}
-              onValueChange={setVibrationEnabled}
-              animStyle={itemsAnimatedStyles[1]}
-              colors={colors}
-              icon={
-                <MaterialIcons 
-                  name="vibration" 
-                  size={24} 
-                  color={colors.textPrimary} 
+              </View>
+            </TouchableOpacity>
+          </Animated.View>
+
+          {/* 5. Theme (Figma color_lens + Frame 23 dropdown menu) */}
+          <Animated.View
+            style={[
+              styles.settingRow,
+              itemsAnimatedStyles[4],
+              { borderBottomColor: colors.divider },
+            ]}
+          >
+            <TouchableOpacity
+              style={styles.fullRowPress}
+              onPress={() => setThemeMenuVisible(true)}
+              activeOpacity={0.7}
+            >
+              <View style={styles.rowLeft}>
+                <View style={styles.iconBox}>
+                  <MaterialIcons name="color-lens" size={24} color={colors.textPrimary} />
+                </View>
+                <View style={styles.textGroup}>
+                  <Text style={[styles.rowLabel, { color: colors.textPrimary }]}>
+                    {t.theme}
+                  </Text>
+                  <Text style={[styles.rowDesc, { color: colors.textSecondary }]}>
+                    {t.themeDesc}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.selectorRight}>
+                <Text style={[styles.selectorValue, { color: colors.textSecondary }]}>
+                  {themeLabels[themeMode]}
+                </Text>
+                <MaterialIcons
+                  name="chevron-right"
+                  size={20}
+                  color={colors.textSecondary}
                 />
-              }
-            />
-            
-            {/* Screen Rotation Setting */}
-            <SettingItem 
-              label="Screen Rotation"
-              description="Allow app to rotate with device"
-              value={rotationEnabled}
-              onValueChange={setRotationEnabled}
-              animStyle={itemsAnimatedStyles[2]}
-              colors={colors}
-              icon={
-                <MaterialIcons 
-                  name="screen-rotation" 
-                  size={24} 
-                  color={colors.textPrimary} 
-                />
-              }
-            />
-            
-            {/* Language Setting */}
-            <LanguageSelector 
-              label="Language"
-              description="Choose your preferred language"
-              selectedLanguage={languageNames[languageCode] || 'English'}
-              onPress={handleLanguagePress}
-              animStyle={itemsAnimatedStyles[3]}
-              colors={colors}
-              icon={
-                <MaterialIcons 
-                  name="language" 
-                  size={24} 
-                  color={colors.textPrimary} 
-                />
-              }
-            />
-            
-            {/* App Theme Setting */}
-            <SettingItem 
-              label="Dark Theme"
-              description="Switch between light and dark mode"
-              value={isDark}
-              onValueChange={toggleTheme}
-              animStyle={itemsAnimatedStyles[4]}
-              colors={colors}
-              icon={
-                <MaterialIcons 
-                  name={isDark ? "dark-mode" : "light-mode"} 
-                  size={24} 
-                  color={colors.textPrimary} 
-                />
-              }
-            />
-          </View>
-          
-          {/* Premium Block */}
-          <PremiumBanner 
-            onPress={handlePremiumPurchase} 
-            animStyle={itemsAnimatedStyles[5]} 
-            colors={colors}
+              </View>
+            </TouchableOpacity>
+          </Animated.View>
+        </View>
+
+        {/* Premium Banner (Figma Frame 10 / 17) */}
+        <Animated.View style={[styles.premiumWrap, itemsAnimatedStyles[5]]}>
+          <PremiumBlock
+            onPress={handlePremiumPress}
+            message={t.premiumMessage}
+            price={t.premiumPrice}
           />
-        </ScrollView>
-      </SafeAreaView>
-    </Animated.View>
+        </Animated.View>
+      </ScrollView>
+
+      {/* Theme Picker Menu Modal (Figma Frame 23 #825:906) */}
+      <Modal
+        visible={themeMenuVisible}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setThemeMenuVisible(false)}
+      >
+        <Pressable
+          style={[styles.menuBackdrop, { backgroundColor: colors.modalOverlay }]}
+          onPress={() => setThemeMenuVisible(false)}
+        >
+          <View
+            style={[
+              styles.themeMenuCard,
+              {
+                backgroundColor: colors.modalBg,
+                borderColor: colors.border,
+              },
+            ]}
+          >
+            <Text style={[styles.themeMenuTitle, { color: colors.textPrimary }]}>
+              {t.theme}
+            </Text>
+
+            {(['system', 'light', 'dark'] as ThemeMode[]).map((mode) => {
+              const selected = themeMode === mode;
+              const iconName: keyof typeof MaterialIcons.glyphMap =
+                mode === 'system'
+                  ? 'brightness-auto'
+                  : mode === 'light'
+                    ? 'light-mode'
+                    : 'dark-mode';
+
+              return (
+                <TouchableOpacity
+                  key={mode}
+                  style={[
+                    styles.themeMenuItem,
+                    selected && { backgroundColor: colors.surfaceVariant },
+                  ]}
+                  onPress={() => handleSelectTheme(mode)}
+                  activeOpacity={0.75}
+                >
+                  <View style={styles.themeMenuItemLeft}>
+                    <MaterialIcons
+                      name={iconName}
+                      size={20}
+                      color={selected ? colors.active : colors.textPrimary}
+                    />
+                    <Text
+                      style={[
+                        styles.themeMenuItemText,
+                        { color: selected ? colors.active : colors.textPrimary },
+                        selected && { fontFamily: FontFamily.semiBold },
+                      ]}
+                    >
+                      {themeLabels[mode]}
+                    </Text>
+                  </View>
+                  {selected && (
+                    <MaterialIcons name="check" size={20} color={colors.active} />
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </Pressable>
+      </Modal>
+    </SafeAreaView>
   );
 };
 
@@ -293,111 +324,130 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  safeArea: {
-    flex: 1,
-  },
-  scrollView: {
-    flex: 1,
-  },
   header: {
+    height: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
+    paddingHorizontal: 16,
   },
   backButton: {
     width: 40,
     height: 40,
     justifyContent: 'center',
-    alignItems: 'center',
-  },
-  arrowBack: {
-    width: 24,
-    height: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  arrowLine: {
-    width: 18,
-    height: 2,
-    position: 'absolute',
-    left: 2,
-  },
-  arrowHead: {
-    width: 10,
-    height: 10,
-    borderLeftWidth: 2,
-    borderBottomWidth: 2,
-    transform: [{ rotate: '45deg' }],
-    position: 'absolute',
-    left: 2,
+    alignItems: 'flex-start',
   },
   headerTitle: {
-    fontSize: FontSize.large,
+    fontSize: FontSize.screenHeader_size,
     fontFamily: FontFamily.semiBold,
+    letterSpacing: -0.4,
     textAlign: 'center',
+    flex: 1,
   },
-  placeholder: {
+  headerSpacer: {
     width: 40,
   },
-  premiumBlockContainer: {
-    paddingHorizontal: 16,
-    paddingTop: 24,
-    paddingBottom: 16,
-    marginTop: 8,
+  scrollView: {
+    flex: 1,
   },
-  settingsSection: {
+  scrollContent: {
+    paddingBottom: 24,
+  },
+  settingsList: {
     paddingHorizontal: 16,
-    marginTop: 8,
+    marginTop: 4,
   },
   settingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 16,
-    borderBottomWidth: 1,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  settingLabelContainer: {
+  fullRowPress: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  rowLeft: {
     flexDirection: 'row',
     alignItems: 'center',
     flex: 1,
+    paddingRight: 12,
   },
-  iconContainer: {
-    marginRight: 12,
-    width: 24,
-    height: 24,
+  iconBox: {
+    width: 28,
+    height: 28,
     justifyContent: 'center',
     alignItems: 'center',
+    marginRight: 12,
   },
-  settingTextContainer: {
+  textGroup: {
     flex: 1,
   },
-  settingLabel: {
-    fontSize: FontSize.medium,
-    fontFamily: FontFamily.body,
-    marginBottom: 4,
+  rowLabel: {
+    fontSize: 17,
+    fontFamily: FontFamily.regular,
+    marginBottom: 2,
   },
-  settingDescription: {
-    fontSize: FontSize.small,
+  rowDesc: {
+    fontSize: 13,
     fontFamily: FontFamily.regular,
   },
-  settingIcon: {
-    width: 24,
-    height: 24,
-  },
-  // Language selector styles
-  languageSelector: {
+  selectorRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 2,
-    paddingHorizontal: 10,
+    gap: 4,
   },
-  languageText: {
-    fontSize: FontSize.medium,
-    fontFamily: FontFamily.body,
-    marginRight: 4,
+  selectorValue: {
+    fontSize: 15,
+    fontFamily: FontFamily.regular,
+  },
+  premiumWrap: {
+    paddingHorizontal: 16,
+    paddingTop: 28,
+  },
+  menuBackdrop: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 32,
+  },
+  themeMenuCard: {
+    width: '100%',
+    maxWidth: 280,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.2,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  themeMenuTitle: {
+    fontSize: 16,
+    fontFamily: FontFamily.semiBold,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  themeMenuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  themeMenuItemLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  themeMenuItemText: {
+    fontSize: 16,
+    fontFamily: FontFamily.regular,
   },
 });
 

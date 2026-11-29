@@ -1,339 +1,368 @@
-import React, { useState, useEffect, useRef } from "react";
-import { Text, StyleSheet, View, TouchableOpacity, SafeAreaView, ScrollView, Alert, Animated } from "react-native";
-import { Image } from "expo-image";
-import { Audio } from "expo-av";
-import { useNavigation } from "@react-navigation/native";
-import { FontFamily, FontSize, Color, Padding, Gap, Border } from "../../styles/GlobalStyles";
-import PremiumBlock from "../../components/PremiumBlock";
+import React, { useRef, useEffect } from 'react';
+import {
+  Text,
+  StyleSheet,
+  View,
+  TouchableOpacity,
+  ScrollView,
+  Alert as NativeAlert,
+  Animated,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
+import { MaterialIcons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { FontFamily, FontSize } from '../../styles/GlobalStyles';
+import PremiumBlock from '../../components/PremiumBlock';
+import { useTheme } from '../hooks/useTheme';
+import { useSettings } from '../context/SettingsContext';
+import { useButtonAnimation } from '../hooks/useButtonAnimation';
+import { soundManager } from '../utils/sound';
+import { RootStackParamList } from '../types/navigation';
 
-// Import theme hook
-import { useTheme } from "../hooks/useTheme";
+type WorkoutNavProp = StackNavigationProp<RootStackParamList, 'WorkoutSettings'>;
 
-const WorkoutSettings = () => {
-  const navigation = useNavigation();
-  const [sound, setSound] = useState();
-  
-  // Get theme context
-  const { colors, isDark } = useTheme();
-  
-  // Animation values
-  const settingsButtonScale = useRef(new Animated.Value(1)).current;
-  const settingsButtonRotate = useRef(new Animated.Value(0)).current;
-  
-  // Workout settings state
-  const [rounds, setRounds] = useState(3);
-  const [roundDuration, setRoundDuration] = useState(3); // minutes
-  const [restDuration, setRestDuration] = useState(1); // minutes
-  const [warmupDuration, setWarmupDuration] = useState(30); // seconds
-  
-  // Calculate total training time
-  const totalTrainingTime = warmupDuration/60 + rounds * roundDuration + (rounds - 1) * restDuration;
-  const totalHours = Math.floor(totalTrainingTime / 60);
-  const totalMinutes = Math.floor(totalTrainingTime % 60);
-  const totalSeconds = Math.round((totalTrainingTime - Math.floor(totalTrainingTime)) * 60);
-  
-  // Format total time
-  const formattedTotalTime = totalHours > 0 
-    ? `${totalHours}h ${totalMinutes}m`
-    : `${totalMinutes} Minutes`;
-  
-  // Load sound
-  async function loadSound() {
-    try {
-      const { sound } = await Audio.Sound.createAsync(require("../../assets/sounds/dingdongsond.mp3"));
-      setSound(sound);
-    } catch (error) {
-      console.log('Error loading sound', error);
+function formatMMSS(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+}
+
+interface SettingRowProps {
+  icon: React.ReactNode;
+  label: string;
+  valueText: string;
+  onDecrement: () => void;
+  onIncrement: () => void;
+  disableDecrement?: boolean;
+  disableIncrement?: boolean;
+  showDivider?: boolean;
+}
+
+const WorkoutSettingRow: React.FC<SettingRowProps> = ({
+  icon,
+  label,
+  valueText,
+  onDecrement,
+  onIncrement,
+  disableDecrement = false,
+  disableIncrement = false,
+  showDivider = true,
+}) => {
+  const { colors } = useTheme();
+  const holdIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const holdTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const stopHold = () => {
+    if (holdTimeoutRef.current) {
+      clearTimeout(holdTimeoutRef.current);
+      holdTimeoutRef.current = null;
     }
-  }
-  
-  // Play sound
-  async function playSound() {
-    try {
-      if (sound) {
-        await sound.replayAsync();
-      } else {
-        // If sound isn't loaded yet, load and play
-        const { sound: newSound } = await Audio.Sound.createAsync(require("../../assets/sounds/dingdongsond.mp3"));
-        await newSound.playAsync();
-      }
-    } catch (error) {
-      console.log('Error playing sound', error);
+    if (holdIntervalRef.current) {
+      clearInterval(holdIntervalRef.current);
+      holdIntervalRef.current = null;
     }
-  }
-  
-  // Load sound on component mount
+  };
+
+  useEffect(() => stopHold, []);
+
+  const startHold = (action: () => void, disabled: boolean) => {
+    if (disabled) return;
+    stopHold();
+    holdTimeoutRef.current = setTimeout(() => {
+      holdIntervalRef.current = setInterval(() => {
+        action();
+      }, 110);
+    }, 350);
+  };
+
+  return (
+    <View style={[styles.settingRow, { backgroundColor: colors.background }]}>
+      <View style={styles.leftIconWrap}>{icon}</View>
+
+      <View style={styles.rowCenter}>
+        <View style={styles.rowLabels}>
+          <Text style={[styles.rowTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+            {label}
+          </Text>
+          <Text style={[styles.rowValue, { color: colors.textSecondary }]} numberOfLines={1}>
+            {valueText}
+          </Text>
+        </View>
+        {showDivider && (
+          <View style={[styles.rowDivider, { backgroundColor: colors.divider }]} />
+        )}
+      </View>
+
+      <View style={styles.roundButtonsGroup}>
+        <TouchableOpacity
+          style={[
+            styles.roundButton,
+            { backgroundColor: colors.surfaceVariant },
+            disableDecrement && styles.roundButtonDisabled,
+          ]}
+          onPress={onDecrement}
+          onPressIn={() => startHold(onDecrement, disableDecrement)}
+          onPressOut={stopHold}
+          disabled={disableDecrement}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={`Decrease ${label}`}
+        >
+          <MaterialIcons name="remove" size={22} color={colors.active} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[
+            styles.roundButton,
+            { backgroundColor: colors.surfaceVariant },
+            disableIncrement && styles.roundButtonDisabled,
+          ]}
+          onPress={onIncrement}
+          onPressIn={() => startHold(onIncrement, disableIncrement)}
+          onPressOut={stopHold}
+          disabled={disableIncrement}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={`Increase ${label}`}
+        >
+          <MaterialIcons name="add" size={22} color={colors.active} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+};
+
+const WorkoutSettings: React.FC = () => {
+  const navigation = useNavigation<WorkoutNavProp>();
+  const { colors } = useTheme();
+  const { workoutConfig, updateWorkoutConfig, soundEnabled, t } = useSettings();
+  const { scale, rotation, animateThenRun } = useButtonAnimation(180);
+
+  const { roundDuration, restDuration, rounds, warmupDuration } = workoutConfig;
+
+  // Preload audio assets cleanly
   useEffect(() => {
-    loadSound();
-    
-    // Cleanup function to unload sound when component unmounts
-    return () => {
-      if (sound) {
-        sound.unloadAsync();
-      }
-    };
+    soundManager.init();
   }, []);
-  
-  // Handle adjustment of values
-  const adjustValue = (setter, currentValue, increment) => {
-    setter(Math.max(1, currentValue + increment));
-  };
-  
-  // Handle starting the workout
-  const startWorkout = async () => {
-    // Play sound before navigating
-    await playSound();
-    
-    // Navigate after a slight delay to ensure sound plays
-    setTimeout(() => {
-      navigation.navigate("Training", {
-        roundTime: roundDuration * 60,
-        restTime: restDuration * 60,
-        rounds: rounds,
-      });
-    }, 300);
+
+  // Total training duration (warmup + N rounds + (N - 1) rests)
+  const totalSeconds =
+    warmupDuration + rounds * roundDuration + Math.max(0, rounds - 1) * restDuration;
+
+  const formatTotalLength = (secs: number): string => {
+    const hours = Math.floor(secs / 3600);
+    const mins = Math.floor((secs % 3600) / 60);
+    const remSecs = secs % 60;
+
+    if (hours > 0) {
+      return remSecs > 0
+        ? `${hours}${t.hourShort} ${mins}${t.minShort} ${remSecs}${t.secShort}`
+        : `${hours}${t.hourShort} ${mins}${t.minShort}`;
+    }
+    if (mins > 0 && remSecs === 0) {
+      return `${mins} ${mins === 1 ? t.minute : t.minutes}`;
+    }
+    if (mins > 0) {
+      return `${mins}${t.minShort} ${remSecs}${t.secShort}`;
+    }
+    return `${remSecs} ${t.seconds}`;
   };
 
-  // Navigate to settings page with animation
-  const navigateToSettings = () => {
-    // Play button animation
-    Animated.sequence([
-      Animated.parallel([
-        // Scale down slightly
-        Animated.timing(settingsButtonScale, {
-          toValue: 0.8,
-          duration: 100,
-          useNativeDriver: true,
-        }),
-        // Rotate
-        Animated.timing(settingsButtonRotate, {
-          toValue: 1,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-      ]),
-      // Scale back up
-      Animated.timing(settingsButtonScale, {
-        toValue: 1,
-        duration: 100,
-        useNativeDriver: true,
-      }),
-    ]).start(() => {
-      // Navigate after animation completes
-      navigation.navigate("Settings");
-      
-      // Reset rotation after navigation
-      setTimeout(() => {
-        settingsButtonRotate.setValue(0);
-      }, 500);
+  const adjustRoundDuration = (direction: -1 | 1) => {
+    const step = 15;
+    const next = Math.max(15, Math.min(3600, roundDuration + direction * step));
+    updateWorkoutConfig({ roundDuration: next });
+  };
+
+  const adjustRestDuration = (direction: -1 | 1) => {
+    const step =
+      direction > 0
+        ? restDuration >= 60
+          ? 15
+          : 5
+        : restDuration > 60
+          ? 15
+          : 5;
+    const next = Math.max(0, Math.min(1800, restDuration + direction * step));
+    updateWorkoutConfig({ restDuration: next });
+  };
+
+  const adjustRounds = (direction: -1 | 1) => {
+    const next = Math.max(1, Math.min(99, rounds + direction));
+    updateWorkoutConfig({ rounds: next });
+  };
+
+  const adjustWarmup = (direction: -1 | 1) => {
+    const next = Math.max(0, Math.min(60, warmupDuration + direction * 5));
+    updateWorkoutConfig({ warmupDuration: next });
+  };
+
+  const handleStartWorkout = () => {
+    if (soundEnabled && warmupDuration === 0) {
+      soundManager.playBell();
+    }
+    navigation.navigate('Training', {
+      roundTime: roundDuration,
+      restTime: restDuration,
+      rounds,
+      warmupTime: warmupDuration,
     });
   };
 
-  // Handle premium purchase
-  const handlePremiumPurchase = () => {
-    Alert.alert(
-      "Premium Subscription",
-      "This will remove all ads from the app for $0.99 USD",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Purchase", onPress: () => console.log("Premium purchased") }
-      ]
-    );
+  const handleOpenSettings = () => {
+    animateThenRun(() => {
+      navigation.navigate('Settings');
+    });
   };
-  
-  // Convert rotation value to degrees for transform
-  const spin = settingsButtonRotate.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '180deg']
-  });
+
+  const handlePremiumPress = () => {
+    NativeAlert.alert(t.premiumTitle, t.premiumDialogMessage, [{ text: t.ok }]);
+  };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollViewContent}>
-        {/* Header */}
-        <View style={[styles.header, { borderBottomColor: colors.divider }]}>
-          {/* Settings icon with animation */}
-          <Animated.View style={{
-            transform: [
-              { scale: settingsButtonScale },
-              { rotate: spin }
-            ]
-          }}>
-            <TouchableOpacity 
-              style={styles.settingsButton}
-              onPress={navigateToSettings}
-            >
-              <Image
-                style={[styles.settingIcon, { tintColor: colors.textPrimary }]}
-                contentFit="contain"
-                source={require("../../assets/settings.svg")}
-              />
-            </TouchableOpacity>
-          </Animated.View>
-          <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Workout Settings</Text>
-          <View style={styles.placeholder} />
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      edges={['top', 'bottom']}
+    >
+      {/* Top Navigation Bar (Figma Frame 3 / 16) */}
+      <View style={[styles.header, { backgroundColor: colors.background }]}>
+        <Animated.View style={{ transform: [{ scale }, { rotate: rotation }] }}>
+          <TouchableOpacity
+            style={styles.settingsButton}
+            onPress={handleOpenSettings}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityRole="button"
+            accessibilityLabel={t.settings}
+          >
+            <Image
+              style={[styles.navIcon, { tintColor: colors.textPrimary }]}
+              contentFit="contain"
+              source={require('../../assets/settings.svg')}
+            />
+          </TouchableOpacity>
+        </Animated.View>
+
+        <Text style={[styles.headerTitle, { color: colors.textPrimary }]} numberOfLines={1}>
+          {t.workoutSettings}
+        </Text>
+
+        <View style={styles.headerSpacer} />
+      </View>
+
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Total Training Length Banner (Figma Task Management Table Cell 04) */}
+        <View style={[styles.totalCard, { backgroundColor: colors.surfaceVariant }]}>
+          <Text style={[styles.totalTitle, { color: colors.textPrimary }]}>
+            {t.totalTrainingLength}
+          </Text>
+          <Text style={[styles.totalSubtitle, { color: colors.textSecondary }]}>
+            {formatTotalLength(totalSeconds)}
+          </Text>
+          <View style={[styles.totalDivider, { backgroundColor: colors.divider }]} />
         </View>
-        
-        {/* Premium Block - Positioned right after header */}
-        <View style={styles.premiumBlockContainer}>
-          <PremiumBlock 
-            onPress={handlePremiumPurchase}
-            style={styles.premiumBlock}
-            message="Get rid of the annoying ads!"
-            price="For 0.99 USD"
+
+        {/* Workout Parameter Rows (Figma Frame 3 / 16) */}
+        <View style={styles.rowsContainer}>
+          <WorkoutSettingRow
+            icon={
+              <Image
+                style={[styles.rowIcon, { tintColor: colors.textPrimary }]}
+                contentFit="contain"
+                source={require('../../assets/fight.svg')}
+              />
+            }
+            label={t.roundDuration}
+            valueText={formatMMSS(roundDuration)}
+            onDecrement={() => adjustRoundDuration(-1)}
+            onIncrement={() => adjustRoundDuration(1)}
+            disableDecrement={roundDuration <= 15}
+            disableIncrement={roundDuration >= 3600}
+          />
+
+          <WorkoutSettingRow
+            icon={
+              <Image
+                style={[styles.rowIcon, { tintColor: colors.textPrimary }]}
+                contentFit="contain"
+                source={require('../../assets/rest.svg')}
+              />
+            }
+            label={t.restDuration}
+            valueText={formatMMSS(restDuration)}
+            onDecrement={() => adjustRestDuration(-1)}
+            onIncrement={() => adjustRestDuration(1)}
+            disableDecrement={restDuration <= 0}
+            disableIncrement={restDuration >= 1800}
+          />
+
+          <WorkoutSettingRow
+            icon={
+              <Image
+                style={[styles.rowIcon, { tintColor: colors.textPrimary }]}
+                contentFit="contain"
+                source={require('../../assets/rounds.svg')}
+              />
+            }
+            label={t.numberOfRounds}
+            valueText={String(rounds)}
+            onDecrement={() => adjustRounds(-1)}
+            onIncrement={() => adjustRounds(1)}
+            disableDecrement={rounds <= 1}
+            disableIncrement={rounds >= 99}
+          />
+
+          <WorkoutSettingRow
+            icon={<MaterialIcons name="timer" size={24} color={colors.textPrimary} />}
+            label={t.warmupDuration}
+            valueText={formatMMSS(warmupDuration)}
+            onDecrement={() => adjustWarmup(-1)}
+            onIncrement={() => adjustWarmup(1)}
+            disableDecrement={warmupDuration <= 0}
+            disableIncrement={warmupDuration >= 60}
+            showDivider={false}
           />
         </View>
-        
-        {/* Main content */}
-        <View style={styles.content}>
-          {/* Total Training Length */}
-          <View style={[styles.taskManagementTableCellTod, { backgroundColor: colors.surfaceVariant }]}>
-            <View style={styles.tableCell}>
-              <View style={styles.labelsChevron}>
-                <View style={styles.labels}>
-                  <View style={styles.row1}>
-                    <Text 
-                      style={[styles.totalTrainingLength, { color: colors.textPrimary }]}
-                      numberOfLines={2}
-                    >
-                      Total Training Length
-                    </Text>
-                    <Text
-                      style={[styles.minutes, { color: colors.textSecondary }]}
-                      numberOfLines={2}
-                    >
-                      {formattedTotalTime}
-                    </Text>
-                  </View>
-                </View>
-                <View style={[styles.divider, { backgroundColor: colors.border }]} />
-              </View>
-            </View>
-          </View>
-        
-          {/* Number of Rounds setting */}
-          <View style={[styles.settingRow, { borderBottomColor: colors.border }]}>
-            <View style={styles.settingLabelContainer}>
-              <Image 
-                style={[styles.settingIcon, { tintColor: colors.textPrimary, marginRight: 12 }]}
-                contentFit="contain"
-                source={require("../../assets/rounds.svg")}
-              />
-              <Text style={[styles.settingLabel, { color: colors.textPrimary }]}>Number of Rounds</Text>
-            </View>
-            <View style={styles.adjustmentControls}>
-              <TouchableOpacity 
-                style={[styles.adjustButton, { backgroundColor: colors.surfaceVariant }]}
-                onPress={() => adjustValue(setRounds, rounds, -1)}
-              >
-                <Text style={[styles.adjustButtonText, { color: colors.active }]}>-</Text>
-              </TouchableOpacity>
-              <Text style={[styles.valueText, { color: colors.textPrimary }]}>{rounds}</Text>
-              <TouchableOpacity 
-                style={[styles.adjustButton, { backgroundColor: colors.surfaceVariant }]}
-                onPress={() => adjustValue(setRounds, rounds, 1)}
-              >
-                <Text style={[styles.adjustButtonText, { color: colors.active }]}>+</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-          
-          {/* Round Duration setting */}
-          <View style={[styles.settingRow, { borderBottomColor: colors.border }]}>
-            <View style={styles.settingLabelContainer}>
-              <Image 
-                style={[styles.settingIcon, { tintColor: colors.textPrimary, marginRight: 12 }]}
-                contentFit="contain"
-                source={require("../../assets/fight.svg")}
-              />
-              <Text style={[styles.settingLabel, { color: colors.textPrimary }]}>Round Duration (min)</Text>
-            </View>
-            <View style={styles.adjustmentControls}>
-              <TouchableOpacity 
-                style={[styles.adjustButton, { backgroundColor: colors.surfaceVariant }]}
-                onPress={() => adjustValue(setRoundDuration, roundDuration, -1)}
-              >
-                <Text style={[styles.adjustButtonText, { color: colors.active }]}>-</Text>
-              </TouchableOpacity>
-              <Text style={[styles.valueText, { color: colors.textPrimary }]}>{roundDuration}</Text>
-              <TouchableOpacity 
-                style={[styles.adjustButton, { backgroundColor: colors.surfaceVariant }]}
-                onPress={() => adjustValue(setRoundDuration, roundDuration, 1)}
-              >
-                <Text style={[styles.adjustButtonText, { color: colors.active }]}>+</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-          
-          {/* Rest Duration setting */}
-          <View style={[styles.settingRow, { borderBottomColor: colors.border }]}>
-            <View style={styles.settingLabelContainer}>
-              <Image 
-                style={[styles.settingIcon, { tintColor: colors.textPrimary, marginRight: 12 }]}
-                contentFit="contain"
-                source={require("../../assets/rest.svg")}
-              />
-              <Text style={[styles.settingLabel, { color: colors.textPrimary }]}>Rest Duration (min)</Text>
-            </View>
-            <View style={styles.adjustmentControls}>
-              <TouchableOpacity 
-                style={[styles.adjustButton, { backgroundColor: colors.surfaceVariant }]}
-                onPress={() => adjustValue(setRestDuration, restDuration, -1)}
-              >
-                <Text style={[styles.adjustButtonText, { color: colors.active }]}>-</Text>
-              </TouchableOpacity>
-              <Text style={[styles.valueText, { color: colors.textPrimary }]}>{restDuration}</Text>
-              <TouchableOpacity 
-                style={[styles.adjustButton, { backgroundColor: colors.surfaceVariant }]}
-                onPress={() => adjustValue(setRestDuration, restDuration, 1)}
-              >
-                <Text style={[styles.adjustButtonText, { color: colors.active }]}>+</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-          
-          {/* Warm-up Duration setting */}
-          <View style={[styles.settingRow, { borderBottomColor: colors.border }]}>
-            <View style={styles.settingLabelContainer}>
-              <Image 
-                style={[styles.settingIcon, { tintColor: colors.textPrimary, marginRight: 12 }]}
-                contentFit="contain"
-                source={require("../../assets/rounds.svg")} // Using rounds icon as fallback for warmup
-              />
-              <Text style={[styles.settingLabel, { color: colors.textPrimary }]}>Warm-up Duration (sec)</Text>
-            </View>
-            <View style={styles.adjustmentControls}>
-              <TouchableOpacity 
-                style={[styles.adjustButton, { backgroundColor: colors.surfaceVariant }]}
-                onPress={() => adjustValue(setWarmupDuration, warmupDuration, -5)}
-              >
-                <Text style={[styles.adjustButtonText, { color: colors.active }]}>-</Text>
-              </TouchableOpacity>
-              <Text style={[styles.valueText, { color: colors.textPrimary }]}>{warmupDuration}</Text>
-              <TouchableOpacity 
-                style={[styles.adjustButton, { backgroundColor: colors.surfaceVariant }]}
-                onPress={() => adjustValue(setWarmupDuration, warmupDuration, 5)}
-              >
-                <Text style={[styles.adjustButtonText, { color: colors.active }]}>+</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-          
-          {/* Play Button Design */}
-          <View style={styles.btn}>
-            <View style={[styles.btnChild, { borderColor: colors.active }]} />
-            <TouchableOpacity 
-              style={[styles.button, { backgroundColor: colors.surfaceVariant }]}
-              onPress={startWorkout}
+
+        {/* Primary Circular Play CTA (Figma Frame 3 / 16) */}
+        <View style={styles.playSection}>
+          <View
+            style={[
+              styles.playOuterRing,
+              {
+                borderColor: colors.playButtonRing,
+                backgroundColor: colors.background,
+              },
+            ]}
+          >
+            <TouchableOpacity
+              style={[
+                styles.playInnerCircle,
+                { backgroundColor: colors.playButtonBg },
+              ]}
+              onPress={handleStartWorkout}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityLabel="Start training"
             >
-              <View style={[styles.playArrowIcon, { 
-                borderLeftColor: colors.active,
-                borderRightColor: "transparent",
-                borderBottomColor: "transparent",
-                borderTopColor: "transparent"
-              }]} />
+              <MaterialIcons name="play-arrow" size={50} color={colors.playButtonIcon} />
             </TouchableOpacity>
           </View>
+        </View>
+
+        {/* Bottom Premium Banner (Figma Ad 800px - 320px) */}
+        <View style={styles.premiumWrap}>
+          <PremiumBlock
+            onPress={handlePremiumPress}
+            message={t.premiumMessage}
+            price={t.premiumPrice}
+          />
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -344,195 +373,153 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  scrollView: {
-    flex: 1,
-  },
-  scrollViewContent: {
-    paddingBottom: 20,
-  },
   header: {
+    height: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderBottomWidth: 1,
-  },
-  premiumBlockContainer: {
     paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 8,
-    width: '100%',
-  },
-  premiumBlock: {
-    width: '100%',
   },
   settingsButton: {
     width: 40,
     height: 40,
     justifyContent: 'center',
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
-  settingIcon: {
+  navIcon: {
     width: 24,
     height: 24,
   },
   headerTitle: {
     fontSize: FontSize.screenHeader_size,
-    fontFamily: FontFamily.h3,
+    fontFamily: FontFamily.semiBold,
+    letterSpacing: -0.4,
     textAlign: 'center',
+    flex: 1,
   },
-  placeholder: {
+  headerSpacer: {
     width: 40,
   },
-  content: {
-    padding: 0,
-    alignItems: 'center',
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+    paddingBottom: 16,
+  },
+  totalCard: {
     width: '100%',
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    gap: 4,
+    position: 'relative',
   },
-  taskManagementTableCellTod: {
-    width: "100%",
-    marginBottom: 16,
-  },
-  tableCell: {
-    paddingHorizontal: Padding.p_base,
-    paddingVertical: 0,
-    flexDirection: "row",
-    alignSelf: "stretch",
-  },
-  labelsChevron: {
-    alignItems: "center",
-    gap: Gap.gap_md,
-    flex: 1,
-    flexDirection: "row",
-    alignSelf: "stretch",
-  },
-  labels: {
-    paddingHorizontal: 0,
-    paddingVertical: Padding.p_base,
-    zIndex: 0,
-    flex: 1,
-  },
-  row1: {
-    gap: Gap.gap_sm,
-    alignSelf: "stretch",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  totalTrainingLength: {
+  totalTitle: {
     fontSize: FontSize.h3_size,
-    letterSpacing: 0,
-    lineHeight: 24,
-    fontWeight: "600",
-    fontFamily: FontFamily.h3,
-    overflow: "hidden",
-    textAlign: "left",
-    flex: 1,
+    lineHeight: 31,
+    fontFamily: FontFamily.semiBold,
+    letterSpacing: -0.4,
   },
-  minutes: {
-    fontSize: FontSize.screenHeader_size,
+  totalSubtitle: {
+    fontSize: 17,
     lineHeight: 23,
-    fontFamily: FontFamily.dMSansRegular,
-    overflow: "hidden",
-    textAlign: "right",
+    fontFamily: FontFamily.regular,
   },
-  divider: {
-    position: "absolute",
-    right: 0,
+  totalDivider: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
     bottom: 0,
-    left: 0,
-    height: 1,
-    zIndex: 1,
+    height: StyleSheet.hairlineWidth,
+  },
+  rowsContainer: {
+    width: '100%',
   },
   settingRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    width: '100%',
     paddingHorizontal: 16,
+    minHeight: 78,
+    gap: 10,
   },
-  settingLabelContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  settingLabel: {
-    fontSize: FontSize.body_size,
-    fontFamily: FontFamily.body,
-  },
-  adjustmentControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  adjustButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  leftIconWrap: {
+    width: 32,
+    height: 32,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  adjustButtonText: {
-    fontSize: 20,
-    fontFamily: FontFamily.h3,
+  rowIcon: {
+    width: 24,
+    height: 24,
   },
-  valueText: {
-    fontSize: FontSize.body_size,
-    fontFamily: FontFamily.h3,
-    marginHorizontal: 16,
-    minWidth: 20,
-    textAlign: 'center',
-  },
-  
-  // Play button styles
-  btn: {
-    width: 111,
-    height: 111,
-    marginTop: 40,
-    marginBottom: 20,
+  rowCenter: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingVertical: 16,
     position: 'relative',
   },
-  btnChild: {
-    top: 0,
-    left: 0,
-    position: "absolute",
-    width: 111,
-    height: 111,
-    borderRadius: 55.5,
-    borderWidth: 2,
-    borderStyle: 'dashed',
+  rowLabels: {
+    gap: 3,
   },
-  button: {
-    marginLeft: -48,
-    top: 8,
-    left: "50%",
-    borderRadius: 48,
+  rowTitle: {
+    fontSize: 17,
+    lineHeight: 22,
+    fontFamily: FontFamily.regular,
+    letterSpacing: -0.1,
+  },
+  rowValue: {
+    fontSize: 17,
+    lineHeight: 22,
+    fontFamily: FontFamily.regular,
+    fontVariant: ['tabular-nums'],
+  },
+  rowDivider: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: StyleSheet.hairlineWidth,
+  },
+  roundButtonsGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  roundButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  roundButtonDisabled: {
+    opacity: 0.35,
+  },
+  playSection: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 28,
+  },
+  playOuterRing: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    borderWidth: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  playInnerCircle: {
     width: 96,
     height: 96,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-    position: "absolute",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    borderRadius: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  playArrowIcon: {
-    width: 0,
-    height: 0,
-    backgroundColor: "transparent",
-    borderStyle: "solid",
-    borderLeftWidth: 24,
-    borderRightWidth: 0,
-    borderBottomWidth: 16,
-    borderTopWidth: 16,
-    marginLeft: 5,
-  }
+  premiumWrap: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
 });
 
 export default WorkoutSettings;

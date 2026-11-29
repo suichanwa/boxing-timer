@@ -1,82 +1,62 @@
-import React from "react";
-import { StyleSheet, Text, View, TouchableOpacity } from "react-native";
-import { FontFamily, FontSize, Padding } from "../../styles/GlobalStyles";
+import React from 'react';
+import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
+import { FontFamily, FontSize } from '../../styles/GlobalStyles';
+import { AppColors } from '../../src/context/ThemeContext';
 
 interface TrainingHeaderProps {
   onBackPress: () => void;
   title?: string;
-  colors: any; // Theme colors
+  colors: AppColors;
 }
 
-const TrainingHeader: React.FC<TrainingHeaderProps> = ({ 
-  onBackPress, 
-  title = "Training",
-  colors
+const TrainingHeader: React.FC<TrainingHeaderProps> = ({
+  onBackPress,
+  title = 'Training',
+  colors,
 }) => {
   return (
-    <View style={[styles.headerNavigation, { backgroundColor: colors.background }]}>
-      <View style={[styles.navigationBar, { borderBottomColor: colors.border, borderBottomWidth: 1 }]}>
-        <TouchableOpacity 
-          style={styles.leadingIcon} 
-          onPress={onBackPress}
-        >
-          <View style={styles.arrowBack}>
-            <View style={[styles.arrowLine, { backgroundColor: colors.active }]} />
-            <View style={[styles.arrowHead, { borderColor: colors.active }]} />
-          </View>
-        </TouchableOpacity>
-        <Text style={[styles.titleText, { color: colors.textPrimary }]} numberOfLines={1}>{title}</Text>
-        <View style={styles.trailingIcon} />
-      </View>
+    <View style={[styles.navigationBar, { backgroundColor: colors.background }]}>
+      <TouchableOpacity
+        style={styles.leadingButton}
+        onPress={onBackPress}
+        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+      >
+        <MaterialIcons name="arrow-back" size={24} color={colors.textPrimary} />
+      </TouchableOpacity>
+      <Text style={[styles.titleText, { color: colors.textPrimary }]} numberOfLines={1}>
+        {title}
+      </Text>
+      <View style={styles.trailingSpacer} />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  headerNavigation: {
-    width: '100%',
-  },
   navigationBar: {
-    height: 56,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: Padding.large,
-  },
-  leadingIcon: {
-    width: 80,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  arrowBack: {
-    width: 24,
-    height: 24,
-    justifyContent: 'center',
+    height: 48,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
   },
-  arrowLine: {
-    width: 18,
-    height: 2,
-    position: 'absolute',
-    left: 2,
-  },
-  arrowHead: {
-    width: 10,
-    height: 10,
-    borderLeftWidth: 2,
-    borderBottomWidth: 2,
-    transform: [{ rotate: '45deg' }],
-    position: 'absolute',
-    left: 2,
+  leadingButton: {
+    width: 48,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'flex-start',
   },
   titleText: {
     fontFamily: FontFamily.semiBold,
-    fontSize: FontSize.large,
-    textAlign: "center",
+    fontSize: FontSize.screenHeader_size,
+    letterSpacing: -0.4,
+    textAlign: 'center',
     flex: 1,
   },
-  trailingIcon: {
-    width: 80,
+  trailingSpacer: {
+    width: 48,
   },
 });
 

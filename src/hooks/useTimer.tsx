@@ -1,116 +1,215 @@
-import { useState, useEffect } from 'react';
-import { useNavigation } from '@react-navigation/native';
+import { useState, useEffect, useRef, useCallback } from 'react';
+
+export type TimerPhase = 'warmup' | 'fight' | 'rest' | 'completed';
 
 export interface TimerConfig {
   roundTime: number;
   restTime: number;
   rounds: number;
   warmupTime?: number;
+  onPhaseChange?: (phase: TimerPhase, currentRound: number) => void;
+  onWarningCountdown?: (phase: TimerPhase) => void;
+  onComplete?: () => void;
 }
 
-export const useTimer = (config: TimerConfig) => {
-  const { roundTime, restTime, rounds, warmupTime = 5 } = config;
-  const navigation = useNavigation();
-  
-  // Timer states
-  const [isRunning, setIsRunning] = useState(true);
-  const [currentRound, setCurrentRound] = useState(0); // 0 = get ready, 1-n = actual rounds
-  const [timeLeft, setTimeLeft] = useState(warmupTime); // Default warmup time
-  const [isRest, setIsRest] = useState(false);
-  
-  // Effect for timer countdown
+export interface TimerResult {
+  phase: TimerPhase;
+  isRunning: boolean;
+  isRest: boolean;
+  isCompleted: boolean;
+  currentRound: number;
+  totalRounds: number;
+  timeLeft: number;
+  progress: number;
+  setIsRunning: (running: boolean) => void;
+  toggleRunning: () => void;
+  skipToNext: () => void;
+  restart: () => void;
+  formatTime: (seconds: number) => { minutes: number; seconds: number };
+}
+
+export const useTimer = (config: TimerConfig): TimerResult => {
+  const {
+    roundTime,
+    restTime,
+    rounds,
+    warmupTime = 5,
+    onPhaseChange,
+    onWarningCountdown,
+    onComplete,
+  } = config;
+
+  const initialPhase: TimerPhase = warmupTime > 0 ? 'warmup' : 'fight';
+  const initialRound = warmupTime > 0 ? 0 : 1;
+  const initialSeconds = warmupTime > 0 ? warmupTime : roundTime;
+
+  const [phase, setPhase] = useState<TimerPhase>(initialPhase);
+  const [currentRound, setCurrentRound] = useState<number>(initialRound);
+  const [timeLeft, setTimeLeft] = useState<number>(initialSeconds);
+  const [isRunning, setIsRunningState] = useState<boolean>(true);
+
+  const remainingMsRef = useRef<number>(initialSeconds * 1000);
+  const phaseEndRef = useRef<number>(Date.now() + initialSeconds * 1000);
+  const phaseRef = useRef<TimerPhase>(initialPhase);
+  const roundRef = useRef<number>(initialRound);
+  const lastWarningPhaseKeyRef = useRef<string>('');
+
+  const callbacksRef = useRef({ onPhaseChange, onWarningCountdown, onComplete });
+  callbacksRef.current = { onPhaseChange, onWarningCountdown, onComplete };
+
+  const getPhaseDuration = useCallback(
+    (targetPhase: TimerPhase): number => {
+      if (targetPhase === 'warmup') return warmupTime;
+      if (targetPhase === 'fight') return roundTime;
+      if (targetPhase === 'rest') return restTime;
+      return 0;
+    },
+    [warmupTime, roundTime, restTime]
+  );
+
+  // Fire initial phase callback on mount
   useEffect(() => {
-    let interval = null;
-    
-    if (isRunning) {
-      interval = setInterval(() => {
-        setTimeLeft((prevTime) => {
-          if (prevTime <= 1) {
-            // Time's up for current period
-            if (currentRound === 0) {
-              // Get ready period finished, start first round
-              setCurrentRound(1);
-              return roundTime;
-            } else if (isRest) {
-              // Rest period finished, start next round
-              if (currentRound >= rounds) {
-                // Workout complete
-                setIsRunning(false);
-                // Navigate back to WorkoutSettings after slight delay
-                setTimeout(() => {
-                  navigation.navigate("WorkoutSettings");
-                }, 1000);
-                return 0;
-              } else {
-                setCurrentRound(prev => prev + 1);
-                setIsRest(false);
-                return roundTime;
-              }
-            } else {
-              // Round finished, start rest period
-              setIsRest(true);
-              return restTime;
-            }
-          }
-          return prevTime - 1;
-        });
-      }, 1000);
-    }
+    callbacksRef.current.onPhaseChange?.(initialPhase, initialRound);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [isRunning, isRest, currentRound, rounds, roundTime, restTime, navigation]);
+  const enterPhase = useCallback(
+    (nextPhase: TimerPhase, nextRound: number, keepRunning: boolean) => {
+      phaseRef.current = nextPhase;
+      roundRef.current = nextRound;
+      lastWarningPhaseKeyRef.current = '';
 
-  // Format time into minutes:seconds
-  const formatTime = (seconds) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return { minutes: mins, seconds: secs };
-  };
-  
-  // Get current phase text
-  const getCurrentPhase = () => {
-    if (currentRound === 0) return "Get Ready";
-    if (isRest) return "Rest";
-    return `Round ${currentRound}/${rounds}`;
-  };
-  
-  // Skip to next phase
-  const skipToNext = () => {
-    if (currentRound === 0) {
-      // Skip get ready
-      setCurrentRound(1);
-      setTimeLeft(roundTime);
-      setIsRest(false);
-      return false; // Don't navigate
-    } else if (isRest) {
-      // Skip rest
-      if (currentRound >= rounds) {
-        // Workout complete
-        return true; // Signal to navigate
-      } else {
-        setCurrentRound(prev => prev + 1);
-        setIsRest(false);
-        setTimeLeft(roundTime);
-        return false;
+      if (nextPhase === 'completed') {
+        remainingMsRef.current = 0;
+        setPhase('completed');
+        setCurrentRound(rounds);
+        setTimeLeft(0);
+        setIsRunningState(false);
+        callbacksRef.current.onComplete?.();
+        return;
       }
-    } else {
-      // Skip round
-      setIsRest(true);
-      setTimeLeft(restTime);
-      return false;
+
+      const nextSeconds = getPhaseDuration(nextPhase);
+      remainingMsRef.current = nextSeconds * 1000;
+      phaseEndRef.current = Date.now() + nextSeconds * 1000;
+
+      setPhase(nextPhase);
+      setCurrentRound(nextRound);
+      setTimeLeft(nextSeconds);
+      setIsRunningState(keepRunning);
+      callbacksRef.current.onPhaseChange?.(nextPhase, nextRound);
+    },
+    [getPhaseDuration, rounds]
+  );
+
+  const advancePhase = useCallback(
+    (keepRunning: boolean) => {
+      const activePhase = phaseRef.current;
+      const activeRound = roundRef.current;
+
+      if (activePhase === 'warmup') {
+        enterPhase('fight', 1, keepRunning);
+      } else if (activePhase === 'fight') {
+        if (activeRound >= rounds) {
+          enterPhase('completed', rounds, false);
+        } else if (restTime > 0) {
+          enterPhase('rest', activeRound, keepRunning);
+        } else {
+          enterPhase('fight', activeRound + 1, keepRunning);
+        }
+      } else if (activePhase === 'rest') {
+        if (activeRound >= rounds) {
+          enterPhase('completed', rounds, false);
+        } else {
+          enterPhase('fight', activeRound + 1, keepRunning);
+        }
+      }
+    },
+    [enterPhase, restTime, rounds]
+  );
+
+  const setIsRunning = useCallback((running: boolean) => {
+    if (phaseRef.current === 'completed') {
+      setIsRunningState(false);
+      return;
     }
-  };
+    if (running) {
+      phaseEndRef.current = Date.now() + remainingMsRef.current;
+    } else {
+      remainingMsRef.current = Math.max(0, phaseEndRef.current - Date.now());
+    }
+    setIsRunningState(running);
+  }, []);
+
+  const toggleRunning = useCallback(() => {
+    setIsRunning(!isRunning);
+  }, [isRunning, setIsRunning]);
+
+  const skipToNext = useCallback(() => {
+    if (phaseRef.current === 'completed') return;
+    advancePhase(isRunning);
+  }, [advancePhase, isRunning]);
+
+  const restart = useCallback(() => {
+    enterPhase(initialPhase, initialRound, true);
+  }, [enterPhase, initialPhase, initialRound]);
+
+  // Drift-free 100ms ticker
+  useEffect(() => {
+    if (!isRunning || phase === 'completed') return;
+
+    phaseEndRef.current = Date.now() + remainingMsRef.current;
+
+    const interval = setInterval(() => {
+      const remainingMs = phaseEndRef.current - Date.now();
+      remainingMsRef.current = Math.max(0, remainingMs);
+
+      if (remainingMs <= 0) {
+        advancePhase(true);
+        return;
+      }
+
+      const secondsLeft = Math.ceil(remainingMs / 1000);
+      setTimeLeft((prev) => (prev !== secondsLeft ? secondsLeft : prev));
+
+      // Trigger last-3-seconds sound once per phase when hitting 3s
+      if (secondsLeft === 3) {
+        const phaseKey = `${phaseRef.current}-${roundRef.current}`;
+        if (lastWarningPhaseKeyRef.current !== phaseKey) {
+          lastWarningPhaseKeyRef.current = phaseKey;
+          callbacksRef.current.onWarningCountdown?.(phaseRef.current);
+        }
+      }
+    }, 100);
+
+    return () => clearInterval(interval);
+  }, [isRunning, phase, advancePhase]);
+
+  const formatTime = useCallback((seconds: number) => {
+    const safe = Math.max(0, Math.floor(seconds));
+    return {
+      minutes: Math.floor(safe / 60),
+      seconds: safe % 60,
+    };
+  }, []);
+
+  const totalPhaseSeconds = getPhaseDuration(phase);
+  const progress =
+    totalPhaseSeconds > 0 ? Math.max(0, Math.min(1, timeLeft / totalPhaseSeconds)) : 0;
 
   return {
+    phase,
     isRunning,
-    setIsRunning,
+    isRest: phase === 'rest',
+    isCompleted: phase === 'completed',
     currentRound,
+    totalRounds: rounds,
     timeLeft,
-    isRest,
-    formatTime,
-    getCurrentPhase,
+    progress,
+    setIsRunning,
+    toggleRunning,
     skipToNext,
+    restart,
+    formatTime,
   };
 };

@@ -1,119 +1,113 @@
-import React from "react";
-import { StyleSheet, View, Text, TouchableOpacity } from "react-native";
-import { Image } from "expo-image";
-import { FontFamily, FontSize, Color } from "../styles/GlobalStyles";
+import React from 'react';
+import { StyleSheet, View, Text, TouchableOpacity, StyleProp, ViewStyle } from 'react-native';
+import { Image } from 'expo-image';
+import { FontFamily, Color } from '../styles/GlobalStyles';
+import { useTheme } from '../src/hooks/useTheme';
 
 interface PremiumBlockProps {
   onPress?: () => void;
   price?: string;
   message?: string;
-  style?: object;
+  style?: StyleProp<ViewStyle>;
   visible?: boolean;
 }
 
 const PremiumBlock: React.FC<PremiumBlockProps> = ({
   onPress = () => {},
-  price = "For 0.99 USD",
-  message = "Get rid of the annoying ads!",
-  style = {},
+  price = 'For 0.99 USD',
+  message = 'Get rid of the annoying ads!',
+  style,
   visible = true,
 }) => {
+  const { colors } = useTheme();
+
   if (!visible) return null;
-  
+
   return (
-    <View style={[styles.premiumBlock, style]}>
-      {/* Background PNG image */}
-      <View style={styles.backgroundContainer}>
+    <TouchableOpacity
+      activeOpacity={0.9}
+      onPress={onPress}
+      style={[styles.premiumBlock, { backgroundColor: colors.bannerBg }, style]}
+    >
+      <View style={styles.backgroundContainer} pointerEvents="none">
         <Image
           style={styles.backgroundImage}
           contentFit="cover"
-          source={require("../assets/premium-block.png")}
+          source={require('../assets/premium-block.png')}
         />
       </View>
-      
-      {/* Premium message */}
+
       <View style={styles.textContainer}>
-        <Text style={styles.subText}>{message}</Text>
+        <Text style={styles.subText} numberOfLines={2}>
+          {message}
+        </Text>
       </View>
-      
-      {/* Button */}
+
       <View style={styles.buttonContainer}>
-        <TouchableOpacity
-          style={styles.primaryBtn}
-          onPress={onPress}
-        >
-          <Text style={styles.buttonText}>{price}</Text>
-        </TouchableOpacity>
+        <View style={styles.primaryBtn}>
+          <Text style={[styles.buttonText, { color: colors.primaryCta }]} numberOfLines={1}>
+            {price}
+          </Text>
+        </View>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 };
 
 const styles = StyleSheet.create({
   premiumBlock: {
     borderRadius: 10,
-    backgroundColor: Color.primary,
-    width: "100%",
+    width: '100%',
     height: 88,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    overflow: "hidden",
-    paddingHorizontal: 16,
-    position: "relative",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    overflow: 'hidden',
+    paddingHorizontal: 20,
+    position: 'relative',
   },
   backgroundContainer: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
+    ...StyleSheet.absoluteFillObject,
     zIndex: 0,
   },
   backgroundImage: {
-    width: "100%",
-    height: "100%",
+    width: '100%',
+    height: '100%',
     opacity: 0.4,
   },
   textContainer: {
     flex: 1,
-    paddingVertical: 10,
+    paddingRight: 12,
     zIndex: 1,
   },
   subText: {
-    fontSize: FontSize.large,
+    fontSize: 19,
     lineHeight: 24,
     fontFamily: FontFamily.bold,
     color: Color.white,
-    textAlign: "left",
-    maxWidth: "90%",
+    textAlign: 'left',
   },
   buttonContainer: {
-    marginLeft: 8,
     zIndex: 1,
   },
   primaryBtn: {
-    shadowColor: "rgba(21, 16, 78, 0.23)",
-    shadowOffset: {
-      width: 0,
-      height: 6,
-    },
-    shadowRadius: 11.56,
-    elevation: 11.56,
+    shadowColor: 'rgba(21, 16, 78, 0.23)',
+    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: 11,
+    elevation: 6,
     shadowOpacity: 1,
     borderRadius: 100,
     backgroundColor: Color.white,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 24,
-    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 18,
+    height: 36,
+    minWidth: 108,
   },
   buttonText: {
-    fontSize: FontSize.small,
-    fontFamily: FontFamily.semiBold,
-    color: Color.primary,
-    textAlign: "center",
+    fontSize: 12,
+    fontFamily: FontFamily.bold,
+    textAlign: 'center',
   },
 });
 

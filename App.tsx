@@ -1,103 +1,107 @@
-// Import gesture handler at the very top
 import 'react-native-gesture-handler';
 
-// React core imports
-import React, { useState, useEffect } from 'react';
-import { LogBox, StatusBar, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { LogBox, StatusBar } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-
-// Navigation imports 
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
-import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from '@expo-google-fonts/inter';
+import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 
-// Import theme provider
 import { ThemeProvider } from './src/context/ThemeContext';
+import { SettingsProvider, useSettings } from './src/context/SettingsContext';
+import { useTheme } from './src/hooks/useTheme';
+import { RootStackParamList } from './src/types/navigation';
 
-// Import screens
-import HomeScreen from './src/screens/HomeScreen';
-import TrainingScreen from './src/screens/TrainingScreen';
+import Frame from './src/screens/Frame';
 import WorkoutSettings from './src/screens/WorkoutSettings';
+import TrainingScreen from './src/screens/TrainingScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import LanguageScreen from './src/screens/LanguageScreen';
-import Frame from './src/screens/Frame';
 
-// Create navigation stack
-const Stack = createStackNavigator();
+const Stack = createStackNavigator<RootStackParamList>();
 
-// Ignore specific warnings
 LogBox.ignoreLogs([
   'Non-serializable values were found in the navigation state',
-  'ViewPropTypes will be removed from React Native',
-  'Screen native module hasn\'t been linked',
-  'TurboModuleRegistry.getEnforcing',
-  'react-native-gesture-handler module was not found'
 ]);
 
-// Keep splash screen visible while loading fonts
-SplashScreen.preventAutoHideAsync();
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
-export default function App() {
-  // Loading state for screens initialization
-  const [isReady, setIsReady] = useState(false);
-  
-  // Load fonts
-  const [fontsLoaded] = useFonts({
-    'Inter-Regular': Inter_400Regular,
-    'Inter-Medium': Inter_500Medium,
-    'Inter-SemiBold': Inter_600SemiBold,
-    'Inter-Bold': Inter_700Bold,
-  });
+const AppNavigator: React.FC<{ fontsLoaded: boolean }> = ({ fontsLoaded }) => {
+  const { colors, isDark } = useTheme();
+  const { isLoaded, hasSeenIntro } = useSettings();
 
-  // Setup effect for initializing
+  const appReady = fontsLoaded && isLoaded;
+
   useEffect(() => {
-    async function prepare() {
-      try {
-        // Pre-load/initialize anything else required here
-        setTimeout(() => {
-          setIsReady(true);
-        }, 100);
-      } catch (e) {
-        console.warn('Error loading app:', e);
-      }
+    if (appReady) {
+      SplashScreen.hideAsync().catch(() => {});
     }
-    prepare();
-  }, []);
-  
-  // Hide splash screen when fonts are loaded and app is ready
-  useEffect(() => {
-    if (fontsLoaded && isReady) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded, isReady]);
+  }, [appReady]);
 
-  if (!fontsLoaded || !isReady) {
+  if (!appReady) {
     return null;
   }
 
   return (
+    <>
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={colors.background}
+      />
+      <NavigationContainer>
+        <Stack.Navigator
+          initialRouteName={hasSeenIntro ? 'WorkoutSettings' : 'Frame'}
+          screenOptions={{
+            headerShown: false,
+            cardStyle: { backgroundColor: colors.background },
+            gestureEnabled: true,
+          }}
+        >
+          <Stack.Screen name="Frame" component={Frame} options={{ gestureEnabled: false }} />
+          <Stack.Screen
+            name="WorkoutSettings"
+            component={WorkoutSettings}
+            options={{ gestureEnabled: false }}
+          />
+          <Stack.Screen
+            name="Training"
+            component={TrainingScreen}
+            options={{ gestureEnabled: false }}
+          />
+          <Stack.Screen name="Settings" component={SettingsScreen} />
+          <Stack.Screen name="Language" component={LanguageScreen} />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </>
+  );
+};
+
+export default function App() {
+  const [fontsLoaded, fontError] = useFonts({
+    'PublicSans-Regular': require('./assets/fonts/PublicSans-Regular.ttf'),
+    'PublicSans-Medium': require('./assets/fonts/PublicSans-Medium.ttf'),
+    'PublicSans-SemiBold': require('./assets/fonts/PublicSans-SemiBold.ttf'),
+    'PublicSans-Bold': require('./assets/fonts/PublicSans-Bold.ttf'),
+    'PublicSans-Black': require('./assets/fonts/PublicSans-Black.ttf'),
+    'Inter-Regular': require('./assets/fonts/Inter_18pt-Regular.ttf'),
+    'Inter-Medium': require('./assets/fonts/Inter_18pt-Medium.ttf'),
+    'Inter-SemiBold': require('./assets/fonts/InterSemiBold.ttf'),
+    'Inter-Bold': require('./assets/fonts/Inter_18pt-Bold.ttf'),
+  });
+
+  const readyForFonts = fontsLoaded || Boolean(fontError);
+
+  return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <ThemeProvider>
-        <StatusBar />
-        <NavigationContainer>
-          <Stack.Navigator 
-            initialRouteName="Home"
-            screenOptions={{
-              headerShown: false,
-              cardStyle: { backgroundColor: 'transparent' },
-              gestureEnabled: false
-            }}
-          >
-            <Stack.Screen name="Home" component={HomeScreen} />
-            <Stack.Screen name="Training" component={TrainingScreen} />
-            <Stack.Screen name="WorkoutSettings" component={WorkoutSettings} />
-            <Stack.Screen name="Settings" component={SettingsScreen} />
-            <Stack.Screen name="Language" component={LanguageScreen} />
-            <Stack.Screen name="Frame" component={Frame} />
-          </Stack.Navigator>
-        </NavigationContainer>
-      </ThemeProvider>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <SettingsProvider>
+            <AppNavigator fontsLoaded={readyForFonts} />
+          </SettingsProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }

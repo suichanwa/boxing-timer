@@ -1,230 +1,154 @@
-import React, { useRef, useEffect } from "react";
-import { StyleSheet, Text, View, TouchableOpacity, Animated } from "react-native";
-import { Image } from "expo-image";
-import { useNavigation } from "@react-navigation/native";
-import { FontFamily, FontSize, Color, Gap, Padding, BorderRadius } from "../../styles/GlobalStyles";
-import { useTheme } from "../hooks/useTheme";
+import React, { useRef, useEffect } from 'react';
+import { StyleSheet, Text, View, TouchableOpacity, Animated } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image } from 'expo-image';
+import { useNavigation } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { FontFamily, FontSize, Gap, Padding } from '../../styles/GlobalStyles';
+import { useTheme } from '../hooks/useTheme';
+import { useSettings } from '../context/SettingsContext';
+import { RootStackParamList } from '../types/navigation';
 
-const Frame = () => {
-  const navigation = useNavigation();
-  const { colors } = useTheme();
-  
-  // Create animated value for button position (starts off-screen)
-  const buttonPosition = useRef(new Animated.Value(900)).current;
-  
-  // Animation for button floating up
+type FrameNavProp = StackNavigationProp<RootStackParamList, 'Frame'>;
+
+const Frame: React.FC = () => {
+  const navigation = useNavigation<FrameNavProp>();
+  const { colors, isDark } = useTheme();
+  const { t, markIntroSeen } = useSettings();
+
+  const ctaTranslateY = useRef(new Animated.Value(120)).current;
+  const ctaOpacity = useRef(new Animated.Value(0)).current;
+  const logoScale = useRef(new Animated.Value(0.88)).current;
+
   useEffect(() => {
-    Animated.spring(buttonPosition, {
-      toValue: 656, 
-      tension: 50,
-      friction: 7,
-      useNativeDriver: false
-    }).start();
-  }, []);
+    Animated.parallel([
+      Animated.spring(logoScale, {
+        toValue: 1,
+        tension: 45,
+        friction: 7,
+        useNativeDriver: true,
+      }),
+      Animated.spring(ctaTranslateY, {
+        toValue: 0,
+        tension: 45,
+        friction: 8,
+        delay: 180,
+        useNativeDriver: true,
+      }),
+      Animated.timing(ctaOpacity, {
+        toValue: 1,
+        duration: 320,
+        delay: 180,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [ctaOpacity, ctaTranslateY, logoScale]);
+
+  const handleContinue = () => {
+    markIntroSeen();
+    navigation.replace('WorkoutSettings');
+  };
 
   return (
-    <View style={[styles.view, { backgroundColor: colors.background }]}>
-      <Animated.View 
-        style={[
-          styles.btnParent, 
-          styles.btnParentPosition,
-          { top: buttonPosition }
-        ]}
-      >
-        <TouchableOpacity 
-          style={[styles.btn, { backgroundColor: colors.primary }]}
-          onPress={() => navigation.navigate("WorkoutSettings")}
-        >
-          <Text style={[styles.addNote, { color: colors.textInverted }]}>Continue</Text>
-        </TouchableOpacity>
-        
-        <View style={styles.poweredByParent}>
-          <Text style={[styles.poweredBy, { color: colors.textPrimary }]}>{`Powered by `}</Text>
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={styles.logoContainer}>
+        <Animated.View style={{ transform: [{ scale: logoScale }] }}>
           <Image
             style={styles.logoIcon}
             contentFit="contain"
-            source={require("../../assets/WWA logo.svg")}
+            source={require('../../assets/logo.png')}
+          />
+        </Animated.View>
+      </View>
+
+      <Animated.View
+        style={[
+          styles.footer,
+          {
+            opacity: ctaOpacity,
+            transform: [{ translateY: ctaTranslateY }],
+          },
+        ]}
+      >
+        <TouchableOpacity
+          style={[styles.continueButton, { backgroundColor: colors.primary }]}
+          onPress={handleContinue}
+          activeOpacity={0.85}
+        >
+          <Text style={[styles.continueText, { color: colors.textInverted }]}>
+            {t.continueBtn}
+          </Text>
+        </TouchableOpacity>
+
+        <View style={styles.poweredByRow}>
+          <Text style={[styles.poweredByText, { color: colors.textPrimary }]}>
+            {t.poweredBy}
+          </Text>
+          <Image
+            style={[styles.wwaLogo, isDark && { tintColor: '#FFFFFF' }]}
+            contentFit="contain"
+            source={require('../../assets/WWA logo.svg')}
           />
         </View>
       </Animated.View>
-
-      <View style={styles.bottomTabBarWithLabels}>
-        <View style={styles.tabs}>
-          <View style={styles.tab1}>
-            <Image
-              style={styles.icon}
-              contentFit="cover"
-              source={require("../../assets/logo.png")}
-            />
-            <Text style={[styles.notes, { color: colors.active }]}>Notes</Text>
-          </View>
-          <View style={styles.tab1}>
-            <Text style={styles.archive}>To-Dos</Text>
-          </View>
-          <View style={styles.tab1}>
-            <Text style={styles.archive}>Locked</Text>
-          </View>
-          <View style={styles.tab1}>
-            <Text style={styles.archive}>Saved</Text>
-          </View>
-        </View>
-        <View style={styles.gestureIndicatorBar}>
-          <View style={[styles.rectangle, { backgroundColor: colors.divider }]} />
-        </View>
-      </View>
-
-      <Image
-        style={styles.logoIcon1}
-        contentFit="contain"
-        source={require("../../assets/logo.png")}
-      />
-    </View>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  view: {
-    backgroundColor: Color.white,
-    width: "100%",
-    height: 856,
-    minHeight: 852,
-    alignItems: "center",
-    overflow: "hidden",
+  container: {
     flex: 1,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingBottom: 48,
   },
-  btnParentPosition: {
-    left: "50%",
-    position: "absolute",
-  },
-  btnParent: {
-    marginLeft: -127.5,
-    // top: 656, // Removed as we're controlling it with animation
-    gap: 16,
-    zIndex: 2,
-    alignItems: "center",
-  },
-  btn: {
-    shadowColor: "rgba(0, 0, 0, 0.08)",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowRadius: 7,
-    elevation: 7,
-    shadowOpacity: 1,
-    borderRadius: 74,
-    backgroundColor: Color.primary,
-    width: 255,
-    justifyContent: "center",
-    paddingHorizontal: 24,
-    paddingVertical: Padding.medium,
-    gap: 8,
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  addNote: {
-    lineHeight: 23,
-    color: Color.white,
-    fontFamily: FontFamily.medium,
-    fontWeight: "500",
-    textAlign: "center",
-    fontSize: FontSize.large,
+  logoContainer: {
     flex: 1,
-  },
-  poweredByParent: {
-    flexDirection: "row",
-    gap: Gap.small,
-    alignItems: "center",
-  },
-  poweredBy: {
-    letterSpacing: -0.4,
-    fontWeight: "600",
-    fontFamily: FontFamily.semiBold,
-    color: Color.textPrimary,
-    textAlign: "left",
-    fontSize: FontSize.large,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   logoIcon: {
-    width: 40, // Adjusted size for SVG logo
-    height: 20, // Adjusted size for SVG logo
-  },
-  bottomTabBarWithLabels: {
-    bottom: 0,
-    left: 0,
-    width: 393,
-    justifyContent: "flex-end",
-    paddingTop: 4,
-    zIndex: 1,
-    position: "absolute",
-    gap: Gap.small,
-    alignItems: "center",
-    overflow: "hidden",
-  },
-  tabs: {
-    opacity: 0.01, // As per original design
-    alignSelf: "stretch",
-    flexDirection: "row",
-  },
-  tab1: {
-    height: 40,
-    flex: 1,
-    alignItems: "center",
-  },
-  icon: {
-    top: "50%",
-    marginTop: -20,
-    height: 24,
-    width: 24,
-    left: "50%",
-    marginLeft: -12,
-    position: "absolute",
-  },
-  notes: {
-    marginTop: 7,
-    top: "50%",
-    color: Color.active,
-    textAlign: "center",
-    lineHeight: 15,
-    fontSize: FontSize.small,
-    fontFamily: FontFamily.medium,
-    fontWeight: "500",
-  },
-  archive: {
-    marginTop: 7,
-    top: "50%",
-    color: "rgba(250, 236, 232, 0.62)",
-    textAlign: "center",
-    lineHeight: 15,
-    fontSize: FontSize.small,
-    fontFamily: FontFamily.medium,
-    fontWeight: "500",
-  },
-  gestureIndicatorBar: {
-    height: 32,
-    alignSelf: "stretch",
-    overflow: "hidden",
-    position: "relative",
-  },
-  rectangle: {
-    left: "50%",
-    marginLeft: -60,
-    bottom: 8,
-    borderRadius: 360,
-    backgroundColor: "#f6edeb",
-    width: 120,
-    height: 4,
-    opacity: 0.5,
-    position: "absolute",
-  },
-  logoIcon1: {
-    top: "50%",
-    marginTop: -66,
     width: 132,
     height: 132,
-    left: "50%",
-    marginLeft: -66,
-    position: "absolute",
-    zIndex: 0,
+  },
+  footer: {
+    width: '100%',
+    alignItems: 'center',
+    gap: 16,
+    paddingHorizontal: 24,
+  },
+  continueButton: {
+    width: 255,
+    paddingHorizontal: 24,
+    paddingVertical: Padding.medium,
+    borderRadius: 74,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: 'rgba(0, 0, 0, 0.14)',
+    shadowOffset: { width: 0, height: 3 },
+    shadowRadius: 8,
+    shadowOpacity: 1,
+    elevation: 6,
+  },
+  continueText: {
+    fontSize: FontSize.large,
+    fontFamily: FontFamily.medium,
+    lineHeight: 23,
+    textAlign: 'center',
+  },
+  poweredByRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Gap.small + 2,
+  },
+  poweredByText: {
+    fontSize: FontSize.large,
+    fontFamily: FontFamily.semiBold,
+    letterSpacing: -0.4,
+  },
+  wwaLogo: {
+    width: 40,
+    height: 20,
   },
 });
 

@@ -1,181 +1,120 @@
-import React, { useRef, useEffect } from "react";
-import { 
-  Text, 
-  StyleSheet, 
-  View, 
-  TouchableOpacity, 
-  Modal, 
+import React, { useRef, useEffect } from 'react';
+import {
+  Text,
+  StyleSheet,
+  View,
+  TouchableOpacity,
+  Modal,
   Animated,
   Easing,
-  Dimensions
-} from "react-native";
-import { FontFamily, FontSize, Gap } from "../styles/GlobalStyles";
+  Dimensions,
+} from 'react-native';
+import { FontFamily, FontSize } from '../styles/GlobalStyles';
+import { AppColors } from '../src/context/ThemeContext';
 
 interface AlertProps {
   onContinue: () => void;
   onQuit: () => void;
-  colors: any; // Theme colors
+  colors: AppColors;
+  title?: string;
+  message?: string;
+  continueLabel?: string;
+  quitLabel?: string;
 }
 
-const Alert: React.FC<AlertProps> = ({ onContinue, onQuit, colors }) => {
-  // Animation values
+const Alert: React.FC<AlertProps> = ({
+  onContinue,
+  onQuit,
+  colors,
+  title = 'Are You Sure?',
+  message = 'Do you really want to give up?',
+  continueLabel = 'I can do it',
+  quitLabel = 'Yes',
+}) => {
   const fadeAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(0.8)).current;
-  const continueButtonScale = useRef(new Animated.Value(1)).current;
-  const quitButtonScale = useRef(new Animated.Value(1)).current;
+  const scaleAnim = useRef(new Animated.Value(0.88)).current;
 
-  // Entry animation
   useEffect(() => {
     Animated.parallel([
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-      Animated.sequence([
-        Animated.timing(scaleAnim, {
-          toValue: 1.05,
-          duration: 200,
-          easing: Easing.out(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(scaleAnim, {
-          toValue: 1,
-          duration: 100,
-          useNativeDriver: true,
-        }),
-      ])
-    ]).start();
-  }, []);
-
-  // Exit with animation
-  const animateAndRun = (callback) => {
-    // Scale down button
-    Animated.sequence([
-      Animated.timing(fadeAnim, {
-        toValue: 0,
         duration: 200,
         useNativeDriver: true,
       }),
       Animated.timing(scaleAnim, {
-        toValue: 0.8,
-        duration: 200,
-        useNativeDriver: true,
-      })
-    ]).start(() => {
-      if (callback) callback();
-    });
-  };
-
-  // Button press animations
-  const animateContinueButton = () => {
-    Animated.sequence([
-      Animated.timing(continueButtonScale, {
-        toValue: 0.95,
-        duration: 100,
+        toValue: 1,
+        duration: 220,
+        easing: Easing.out(Easing.back(1.2)),
         useNativeDriver: true,
       }),
-      Animated.timing(continueButtonScale, {
-        toValue: 1,
-        duration: 100,
-        useNativeDriver: true,
-      })
-    ]).start(() => {
-      animateAndRun(onContinue);
-    });
-  };
+    ]).start();
+  }, [fadeAnim, scaleAnim]);
 
-  const animateQuitButton = () => {
-    Animated.sequence([
-      Animated.timing(quitButtonScale, {
-        toValue: 0.95,
-        duration: 100,
+  const animateAndRun = (callback: () => void) => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 150,
         useNativeDriver: true,
       }),
-      Animated.timing(quitButtonScale, {
-        toValue: 1,
-        duration: 100,
+      Animated.timing(scaleAnim, {
+        toValue: 0.9,
+        duration: 150,
         useNativeDriver: true,
-      })
+      }),
     ]).start(() => {
-      animateAndRun(onQuit);
+      callback();
     });
   };
 
   return (
-    <Modal 
-      visible={true} 
-      transparent={true}
+    <Modal
+      visible
+      transparent
       animationType="none"
+      statusBarTranslucent
+      onRequestClose={() => animateAndRun(onContinue)}
     >
-      <Animated.View 
+      <Animated.View
         style={[
           styles.overlay,
-          { 
-            backgroundColor: 'rgba(0, 0, 0, 0.5)',
-            opacity: fadeAnim 
-          }
+          {
+            backgroundColor: colors.modalOverlay,
+            opacity: fadeAnim,
+          },
         ]}
       >
-        <Animated.View 
+        <Animated.View
           style={[
             styles.alertContainer,
-            { 
-              backgroundColor: colors.background,
+            {
+              backgroundColor: colors.modalBg,
               borderColor: colors.border,
-              transform: [{ scale: scaleAnim }]
-            }
+              transform: [{ scale: scaleAnim }],
+            },
           ]}
         >
           <View style={styles.contentContainer}>
-            <Text style={[styles.title, { color: colors.textPrimary }]}>
-              Are You Sure?
-            </Text>
-            <Text style={[styles.message, { color: colors.textSecondary }]}>
-              Do you really want to give up?
-            </Text>
+            <Text style={[styles.title, { color: colors.textPrimary }]}>{title}</Text>
+            <Text style={[styles.message, { color: colors.textSecondary }]}>{message}</Text>
           </View>
-          
-          <View style={styles.buttonContainer}>
-            <Animated.View 
-              style={[
-                styles.buttonWrapper,
-                { transform: [{ scale: continueButtonScale }] }
-              ]}
+
+          <View style={[styles.buttonContainer, { borderTopColor: colors.border }]}>
+            <TouchableOpacity
+              style={[styles.button, { borderRightColor: colors.border, borderRightWidth: StyleSheet.hairlineWidth }]}
+              onPress={() => animateAndRun(onContinue)}
+              activeOpacity={0.75}
             >
-              <TouchableOpacity
-                style={[
-                  styles.button,
-                  { borderColor: colors.border }
-                ]}
-                onPress={animateContinueButton}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.continueText, { color: colors.active }]}>
-                  I can do it
-                </Text>
-              </TouchableOpacity>
-            </Animated.View>
-            
-            <Animated.View 
-              style={[
-                styles.buttonWrapper,
-                { transform: [{ scale: quitButtonScale }] }
-              ]}
+              <Text style={[styles.continueText, { color: colors.active }]}>{continueLabel}</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.button}
+              onPress={() => animateAndRun(onQuit)}
+              activeOpacity={0.75}
             >
-              <TouchableOpacity 
-                style={[
-                  styles.button,
-                  { borderColor: colors.border }
-                ]}
-                onPress={animateQuitButton}
-                activeOpacity={0.8}
-              >
-                <Text style={[styles.quitText, { color: colors.error }]}>
-                  Yes
-                </Text>
-              </TouchableOpacity>
-            </Animated.View>
+              <Text style={[styles.quitText, { color: colors.error }]}>{quitLabel}</Text>
+            </TouchableOpacity>
           </View>
         </Animated.View>
       </Animated.View>
@@ -184,7 +123,7 @@ const Alert: React.FC<AlertProps> = ({ onContinue, onQuit, colors }) => {
 };
 
 const { width } = Dimensions.get('window');
-const alertWidth = Math.min(300, width - 40);
+const alertWidth = Math.min(290, width - 48);
 
 const styles = StyleSheet.create({
   overlay: {
@@ -197,52 +136,50 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     overflow: 'hidden',
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
+    shadowRadius: 12,
+    elevation: 10,
   },
   contentContainer: {
-    padding: 20,
+    paddingTop: 20,
+    paddingBottom: 18,
+    paddingHorizontal: 18,
     alignItems: 'center',
   },
   title: {
     fontFamily: FontFamily.semiBold,
     fontSize: FontSize.large,
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: 6,
   },
   message: {
     fontFamily: FontFamily.regular,
-    fontSize: FontSize.small,
+    fontSize: 14,
+    lineHeight: 20,
     textAlign: 'center',
-    paddingHorizontal: 10,
   },
   buttonContainer: {
     flexDirection: 'row',
-    borderTopWidth: 1,
-  },
-  buttonWrapper: {
-    flex: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   button: {
-    height: 50,
+    flex: 1,
+    height: 48,
     justifyContent: 'center',
     alignItems: 'center',
-    borderLeftWidth: 0.5,
-    borderRightWidth: 0.5,
   },
   continueText: {
-    fontFamily: FontFamily.medium,
-    fontSize: FontSize.medium,
+    fontFamily: FontFamily.semiBold,
+    fontSize: 16,
     textAlign: 'center',
   },
   quitText: {
-    fontFamily: FontFamily.medium, 
-    fontSize: FontSize.medium,
+    fontFamily: FontFamily.medium,
+    fontSize: 16,
     textAlign: 'center',
-  }
+  },
 });
 
 export default Alert;

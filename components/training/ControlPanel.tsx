@@ -1,13 +1,15 @@
-import React from "react";
-import { StyleSheet, View, TouchableOpacity } from "react-native";
-import { BorderRadius } from "../../styles/GlobalStyles";
+import React from 'react';
+import { StyleSheet, View, TouchableOpacity } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
+import { AppColors } from '../../src/context/ThemeContext';
 
 interface ControlPanelProps {
   isRunning: boolean;
   onPauseResume: () => void;
   onStop: () => void;
   onSkip: () => void;
-  colors: any; // Theme colors
+  colors: AppColors;
+  compact?: boolean;
 }
 
 const ControlPanel: React.FC<ControlPanelProps> = ({
@@ -15,44 +17,78 @@ const ControlPanel: React.FC<ControlPanelProps> = ({
   onPauseResume,
   onStop,
   onSkip,
-  colors
+  colors,
+  compact = false,
 }) => {
+  const sideSize = compact ? 64 : 80;
+  const sideRadius = compact ? 20 : 24;
+  const mainWidth = compact ? 104 : 128;
+  const mainHeight = compact ? 74 : 96;
+  const mainRadius = compact ? 26 : 32;
+  const sideIconSize = compact ? 30 : 36;
+  const mainIconSize = compact ? 40 : 48;
+
   return (
     <View style={styles.controlsContainer}>
       {/* Stop button */}
-      <TouchableOpacity 
-        style={[styles.controlButton, { backgroundColor: colors.surfaceVariant }]}
+      <TouchableOpacity
+        style={[
+          styles.controlButton,
+          {
+            width: sideSize,
+            height: sideSize,
+            borderRadius: sideRadius,
+            backgroundColor: colors.surfaceVariant,
+          },
+        ]}
         onPress={onStop}
+        activeOpacity={0.75}
+        accessibilityRole="button"
+        accessibilityLabel="Stop workout"
       >
-        <View style={styles.buttonInner}>
-          <View style={[styles.stopIcon, { backgroundColor: colors.textPrimary }]} />
-        </View>
+        <MaterialIcons name="stop" size={sideIconSize} color={colors.active} />
       </TouchableOpacity>
 
-      {/* Play/Pause button */}
-      <TouchableOpacity 
-        style={[styles.playPauseButton, { backgroundColor: isRunning ? colors.error : colors.success }]}
+      {/* Play/Pause primary button */}
+      <TouchableOpacity
+        style={[
+          styles.playPauseButton,
+          {
+            width: mainWidth,
+            height: mainHeight,
+            borderRadius: mainRadius,
+            backgroundColor: isRunning ? colors.error : colors.primary,
+          },
+        ]}
         onPress={onPauseResume}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={isRunning ? 'Pause timer' : 'Resume timer'}
       >
-        {isRunning ? (
-          <View style={styles.pauseIcon}>
-            <View style={styles.pauseBar} />
-            <View style={styles.pauseBar} />
-          </View>
-        ) : (
-          <View style={styles.playIcon} />
-        )}
+        <MaterialIcons
+          name={isRunning ? 'pause' : 'play-arrow'}
+          size={mainIconSize}
+          color="#FFFFFF"
+        />
       </TouchableOpacity>
 
-      {/* Skip button */}
-      <TouchableOpacity 
-        style={[styles.controlButton, { backgroundColor: colors.surfaceVariant }]}
+      {/* Skip next phase button */}
+      <TouchableOpacity
+        style={[
+          styles.controlButton,
+          {
+            width: sideSize,
+            height: sideSize,
+            borderRadius: sideRadius,
+            backgroundColor: colors.surfaceVariant,
+          },
+        ]}
         onPress={onSkip}
+        activeOpacity={0.75}
+        accessibilityRole="button"
+        accessibilityLabel="Skip to next phase"
       >
-        <View style={styles.skipIcon}>
-          <View style={[styles.skipBar, { backgroundColor: colors.textPrimary }]} />
-          <View style={[styles.skipTriangle, { borderRightColor: colors.textPrimary }]} />
-        </View>
+        <MaterialIcons name="skip-next" size={sideIconSize} color={colors.active} />
       </TouchableOpacity>
     </View>
   );
@@ -60,91 +96,23 @@ const ControlPanel: React.FC<ControlPanelProps> = ({
 
 const styles = StyleSheet.create({
   controlsContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 16,
   },
   controlButton: {
-    width: 80,
-    height: 80,
-    borderRadius: 24,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  buttonInner: {
-    width: 40,
-    height: 40,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  stopIcon: {
-    width: 24,
-    height: 24,
-    borderRadius: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   playPauseButton: {
-    width: 128,
-    height: 96,
-    borderRadius: 32,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  pauseIcon: {
-    width: 48,
-    height: 48,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  pauseBar: {
-    width: 12,
-    height: 32,
-    borderRadius: 4,
-    backgroundColor: "#FFFFFF",
-    marginHorizontal: 4,
-  },
-  playIcon: {
-    width: 0,
-    height: 0,
-    backgroundColor: "transparent",
-    borderStyle: "solid",
-    borderLeftWidth: 32,
-    borderRightWidth: 0,
-    borderBottomWidth: 24,
-    borderTopWidth: 24,
-    borderLeftColor: "#FFFFFF",
-    borderRightColor: "transparent",
-    borderBottomColor: "transparent",
-    borderTopColor: "transparent",
-  },
-  skipIcon: {
-    width: 40,
-    height: 40,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  skipBar: {
-    position: "absolute",
-    right: 8,
-    width: 4,
-    height: 24,
-    borderRadius: 2,
-  },
-  skipTriangle: {
-    position: "absolute",
-    left: 10,
-    width: 0,
-    height: 0,
-    backgroundColor: "transparent",
-    borderStyle: "solid",
-    borderLeftWidth: 0,
-    borderRightWidth: 20,
-    borderBottomWidth: 12,
-    borderTopWidth: 12,
-    borderLeftColor: "transparent",
-    borderBottomColor: "transparent",
-    borderTopColor: "transparent",
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+    elevation: 4,
   },
 });
 

@@ -4,45 +4,36 @@ import { Animated } from 'react-native';
 export const useButtonAnimation = (rotationDegrees = 180) => {
   const buttonScale = useRef(new Animated.Value(1)).current;
   const buttonRotate = useRef(new Animated.Value(0)).current;
-  
+
   const rotation = buttonRotate.interpolate({
     inputRange: [0, 1],
-    outputRange: ['0deg', `${rotationDegrees}deg`]
+    outputRange: ['0deg', `${rotationDegrees}deg`],
   });
 
-  // Animate button and then run callback
-  const animateThenRun = (callback) => {
+  const animateThenRun = (callback?: () => void) => {
     Animated.sequence([
       Animated.parallel([
-        // Scale down slightly
         Animated.timing(buttonScale, {
-          toValue: 0.8,
-          duration: 100,
+          toValue: 0.85,
+          duration: 80,
           useNativeDriver: true,
         }),
-        // Rotate
         Animated.timing(buttonRotate, {
           toValue: 1,
-          duration: 200,
+          duration: 180,
           useNativeDriver: true,
         }),
       ]),
-      // Scale back up
       Animated.timing(buttonScale, {
         toValue: 1,
-        duration: 100,
+        duration: 80,
         useNativeDriver: true,
       }),
     ]).start(() => {
-      // Execute callback after animation
-      if (callback && typeof callback === 'function') {
+      if (callback) {
         callback();
       }
-      
-      // Reset rotation after delay
-      setTimeout(() => {
-        buttonRotate.setValue(0);
-      }, 500);
+      buttonRotate.setValue(0);
     });
   };
 
